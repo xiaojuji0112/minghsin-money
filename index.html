@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14532d">
+<title>Minghsin Money 餐費剩餘</title>
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">餐</div>
+    <div>
+      <h1>Minghsin Money</h1>
+      <p>餐費剩餘</p>
+    </div>
+  </div>
+  <button id="adminBtn" class="admin-btn" type="button">管理員</button>
+</header>
+
+<main>
+  <section id="view-home" class="view active">
+    <div class="summary">
+      <div class="summary-main">
+        <span>全部餘額</span>
+        <strong id="totalBalance">—</strong>
+      </div>
+      <div class="summary-sub">
+        <div><span>人數</span><strong id="peopleCount">—</strong></div>
+        <div><span>負餘額</span><strong id="negativeCount" class="neg-text">—</strong></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="搜尋姓名" autocomplete="off">
+      <button id="sortBtn" class="chip-btn" type="button">餘額低→高</button>
+    </div>
+
+    <div id="peopleList" class="people-list"></div>
+    <p id="homeStatus" class="status"></p>
+  </section>
+
+  <section id="view-month" class="view">
+    <div class="toolbar">
+      <button id="prevMonth" class="chip-btn" type="button">‹ 上個月</button>
+      <strong id="monthLabel" class="month-label"></strong>
+      <button id="nextMonth" class="chip-btn" type="button">下個月 ›</button>
+    </div>
+    <p class="hint">紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額</p>
+    <div class="table-wrap"><table id="monthTable"></table></div>
+  </section>
+
+  <section id="view-admin" class="view">
+    <div id="adminGate" class="panel">
+      <h2 id="gateTitle">管理員登入</h2>
+      <p id="gateHint" class="hint">一般人免登入看餘額；只有管理員可以修改。</p>
+      <label id="setupCodeRow" class="field hidden">一次性設定碼
+        <input id="setupCode" type="text" autocomplete="one-time-code" placeholder="輸入設定碼">
+      </label>
+      <label class="field">管理員密碼
+        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="輸入密碼">
+      </label>
+      <label id="confirmRow" class="field hidden">再輸入一次密碼
+        <input id="adminPassword2" type="password" autocomplete="new-password" placeholder="確認密碼">
+      </label>
+      <button id="loginBtn" class="primary-btn" type="button">登入</button>
+      <p id="gateStatus" class="status"></p>
+    </div>
+
+    <div id="adminPanel" class="hidden">
+      <div class="panel">
+        <h2>快速記帳</h2>
+        <label class="field">人員
+          <select id="txPerson"></select>
+        </label>
+        <div class="segmented" role="group" aria-label="記帳類型">
+          <button id="typeDeduct" type="button" class="seg active">扣餐費</button>
+          <button id="typeTopup" type="button" class="seg">儲值</button>
+        </div>
+        <div class="field-row">
+          <label class="field grow">金額
+            <input id="txAmount" type="number" inputmode="numeric" min="1" placeholder="例如 150">
+          </label>
+          <label class="field grow">日期
+            <input id="txDate" type="date">
+          </label>
+        </div>
+        <label class="field">備註（可空）
+          <input id="txNote" type="text" maxlength="60" placeholder="例如 午餐">
+        </label>
+        <button id="txSubmit" class="primary-btn" type="button">確認扣款</button>
+        <p id="txStatus" class="status"></p>
+      </div>
+
+      <div class="panel">
+        <h2>新增人員</h2>
+        <div class="field-row">
+          <input id="newPersonName" class="grow text-input" type="text" maxlength="30" placeholder="姓名">
+          <button id="addPersonBtn" class="chip-btn" type="button">新增</button>
+        </div>
+        <p id="personStatus" class="status"></p>
+      </div>
+
+      <div class="panel">
+        <h2>管理員設定</h2>
+        <label class="field">目前密碼
+          <input id="oldPassword" type="password" autocomplete="current-password">
+        </label>
+        <label class="field">新密碼
+          <input id="newPassword" type="password" autocomplete="new-password">
+        </label>
+        <button id="changePasswordBtn" class="chip-btn" type="button">更換密碼</button>
+        <button id="logoutBtn" class="chip-btn danger" type="button">登出管理員</button>
+        <p id="settingStatus" class="status"></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav">
+  <button type="button" data-view="home" class="nav-btn active"><span>餘額</span></button>
+  <button type="button" data-view="month" class="nav-btn"><span>月表</span></button>
+  <button type="button" data-view="admin" class="nav-btn"><span>管理</span></button>
+</nav>
+
+<div id="detailSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div>
+        <h2 id="detailName"></h2>
+        <p id="detailBalance"></p>
+      </div>
+      <button id="detailClose" class="chip-btn" type="button">關閉</button>
+    </div>
+    <div id="editBox" class="panel hidden">
+      <h2>修改這筆紀錄</h2>
+      <div class="field-row">
+        <label class="field grow">金額（儲值正數、扣款負數）
+          <input id="editAmount" type="number" inputmode="numeric">
+        </label>
+        <label class="field grow">日期
+          <input id="editDate" type="date">
+        </label>
+      </div>
+      <label class="field">備註
+        <input id="editNote" type="text" maxlength="60">
+      </label>
+      <button id="editSave" class="primary-btn" type="button">儲存修改</button>
+      <p id="editStatus" class="status"></p>
+    </div>
+    <div id="detailList" class="detail-list"></div>
+  </div>
+</div>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>

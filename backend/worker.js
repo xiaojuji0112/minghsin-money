@@ -1,0 +1,228 @@
+// Minghsin Money API — public read, admin-only write.
+// Balances are always computed from the transaction ledger, never stored.
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET,POST,PUT,DELETE,OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type,Authorization",
+  "Access-Control-Max-Age": "86400",
+};
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...CORS },
+  });
+}
+const err = (msg, status = 400) => json({ error: msg }, status);
+
+function hex(buf) {
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+async function sha256(text) {
+  return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+}
+async function hashPassword(password, saltHex) {
+  const salt = Uint8Array.from(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: 100000, hash: "SHA-256" }, key, 256);
+  return hex(bits);
+}
+function randomHex(bytes) {
+  return hex(crypto.getRandomValues(new Uint8Array(bytes)).buffer);
+}
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function getSetting(db, key) {
+  const row = await db.prepare("SELECT value FROM settings WHERE key=?").bind(key).first();
+  return row ? row.value : null;
+}
+async function setSetting(db, key, value) {
+  await db.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+    .bind(key, value).run();
+}
+
+async function requireAdmin(req, db) {
+  const auth = req.headers.get("Authorization") || "";
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!token) return false;
+  const row = await db.prepare("SELECT expires_at FROM sessions WHERE token_hash=?")
+    .bind(await sha256(token)).first();
+  return !!row && row.expires_at > Date.now();
+}
+
+async function rateLimited(db, ip) {
+  const since = Date.now() - 10 * 60 * 1000;
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM login_attempts WHERE ip=? AND ts>?")
+    .bind(ip, since).first();
+  return row.n >= 10;
+}
+async function recordAttempt(db, ip) {
+  await db.prepare("INSERT INTO login_attempts(ip,ts) VALUES(?,?)").bind(ip, Date.now()).run();
+  await db.prepare("DELETE FROM login_attempts WHERE ts<?").bind(Date.now() - 24 * 3600 * 1000).run();
+}
+
+async function issueSession(db) {
+  const token = randomHex(32);
+  const now = Date.now();
+  await db.prepare("INSERT INTO sessions(token_hash,expires_at,created_at) VALUES(?,?,?)")
+    .bind(await sha256(token), now + 30 * 24 * 3600 * 1000, now).run();
+  await db.prepare("DELETE FROM sessions WHERE expires_at<?").bind(now).run();
+  return token;
+}
+
+function validDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s || "")) return false;
+  const d = new Date(s + "T00:00:00Z");
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s;
+}
+function validAmount(n) {
+  return Number.isInteger(n) && n !== 0 && Math.abs(n) <= 1000000;
+}
+function cleanText(s, max) {
+  return String(s ?? "").trim().slice(0, max);
+}
+
+async function state(db) {
+  const people = (await db.prepare(
+    `SELECT p.id, p.name, p.sort, p.active,
+            COALESCE(SUM(t.amount),0) AS balance,
+            COUNT(t.id) AS tx_count
+     FROM people p LEFT JOIN transactions t ON t.person_id=p.id
+     GROUP BY p.id ORDER BY p.sort, p.id`).all()).results;
+  const txs = (await db.prepare(
+    "SELECT id, person_id, date, amount, note FROM transactions ORDER BY date, id").all()).results;
+  const setupRequired = !(await getSetting(db, "admin_password_hash"));
+  return { people, transactions: txs, setup_required: setupRequired };
+}
+
+export default {
+  async fetch(req, env) {
+    const db = env.DB;
+    const url = new URL(req.url);
+    const path = url.pathname;
+    const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+    if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
+
+    try {
+      if (path === "/health") return json({ ok: true });
+      if (path === "/api/state" && req.method === "GET") return json(await state(db));
+
+      if (path === "/api/setup" && req.method === "POST") {
+        if (await getSetting(db, "admin_password_hash")) return err("管理員密碼已設定", 409);
+        if (await rateLimited(db, ip)) return err("嘗試次數過多，請 10 分鐘後再試", 429);
+        const body = await req.json().catch(() => ({}));
+        const expected = await getSetting(db, "setup_code_hash");
+        const code = cleanText(body.code, 64);
+        if (!expected || !timingSafeEqual(await sha256(code), expected)) {
+          await recordAttempt(db, ip);
+          return err("設定碼不正確", 401);
+        }
+        const password = String(body.password ?? "");
+        if (password.length < 6 || password.length > 72) return err("密碼需 6–72 個字元");
+        const salt = randomHex(16);
+        await setSetting(db, "admin_password_salt", salt);
+        await setSetting(db, "admin_password_hash", await hashPassword(password, salt));
+        await db.prepare("DELETE FROM settings WHERE key='setup_code_hash'").run();
+        return json({ ok: true, token: await issueSession(db) });
+      }
+
+      if (path === "/api/login" && req.method === "POST") {
+        if (await rateLimited(db, ip)) return err("嘗試次數過多，請 10 分鐘後再試", 429);
+        const body = await req.json().catch(() => ({}));
+        const salt = await getSetting(db, "admin_password_salt");
+        const hash = await getSetting(db, "admin_password_hash");
+        if (!salt || !hash) return err("尚未設定管理員密碼", 409);
+        const candidate = await hashPassword(String(body.password ?? ""), salt);
+        if (!timingSafeEqual(candidate, hash)) {
+          await recordAttempt(db, ip);
+          return err("密碼不正確", 401);
+        }
+        return json({ ok: true, token: await issueSession(db) });
+      }
+
+      // Everything below is admin-only.
+      if (!(await requireAdmin(req, db))) return err("需要管理員登入", 401);
+
+      if (path === "/api/logout" && req.method === "POST") {
+        const token = (req.headers.get("Authorization") || "").slice(7);
+        await db.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await sha256(token)).run();
+        return json({ ok: true });
+      }
+
+      if (path === "/api/change-password" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const salt = await getSetting(db, "admin_password_salt");
+        const hash = await getSetting(db, "admin_password_hash");
+        if (!timingSafeEqual(await hashPassword(String(body.old_password ?? ""), salt), hash))
+          return err("目前密碼不正確", 401);
+        const password = String(body.new_password ?? "");
+        if (password.length < 6 || password.length > 72) return err("新密碼需 6–72 個字元");
+        const newSalt = randomHex(16);
+        await setSetting(db, "admin_password_salt", newSalt);
+        await setSetting(db, "admin_password_hash", await hashPassword(password, newSalt));
+        await db.prepare("DELETE FROM sessions").run();
+        return json({ ok: true, token: await issueSession(db) });
+      }
+
+      if (path === "/api/people" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const name = cleanText(body.name, 30);
+        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        const row = await db.prepare("SELECT COALESCE(MAX(sort),0)+1 AS s FROM people").first();
+        try {
+          const r = await db.prepare("INSERT INTO people(name,sort) VALUES(?,?)").bind(name, row.s).run();
+          return json({ ok: true, id: r.meta.last_row_id });
+        } catch { return err("已有同名人員", 409); }
+      }
+
+      const personMatch = path.match(/^\/api\/people\/(\d+)$/);
+      if (personMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const name = cleanText(body.name, 30);
+        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        try {
+          await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
+            .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
+          return json({ ok: true });
+        } catch { return err("已有同名人員", 409); }
+      }
+
+      if (path === "/api/transactions" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const personId = Number(body.person_id);
+        const amount = Number(body.amount);
+        if (!Number.isInteger(personId) || !validDate(body.date) || !validAmount(amount))
+          return err("日期或金額不正確");
+        const person = await db.prepare("SELECT id FROM people WHERE id=?").bind(personId).first();
+        if (!person) return err("找不到這個人", 404);
+        const r = await db.prepare("INSERT INTO transactions(person_id,date,amount,note) VALUES(?,?,?,?)")
+          .bind(personId, body.date, amount, cleanText(body.note, 60)).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+
+      const txMatch = path.match(/^\/api\/transactions\/(\d+)$/);
+      if (txMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const amount = Number(body.amount);
+        if (!validDate(body.date) || !validAmount(amount)) return err("日期或金額不正確");
+        await db.prepare("UPDATE transactions SET date=?, amount=?, note=?, updated_at=datetime('now') WHERE id=?")
+          .bind(body.date, amount, cleanText(body.note, 60), Number(txMatch[1])).run();
+        return json({ ok: true });
+      }
+      if (txMatch && req.method === "DELETE") {
+        await db.prepare("DELETE FROM transactions WHERE id=?").bind(Number(txMatch[1])).run();
+        return json({ ok: true });
+      }
+
+      return err("找不到這個功能", 404);
+    } catch (e) {
+      return err("伺服器錯誤，請稍後再試", 500);
+    }
+  },
+};
