@@ -442,7 +442,7 @@ function renderClaims() {
     const list = personClaims(p.id);
     const s = claimSums(list);
     return `
-    <button type="button" class="person-card" data-claim-person="${p.id}">
+    <button type="button" class="person-card claim-card" data-claim-person="${p.id}">
       <div class="name">${esc(p.name)}</div>
       <div class="balance">$${fmt(s.unpaid)}</div>
       <div class="claim-meta">未請款${s.unpaid ? " <b>待請</b>" : ""}・已請款 $${fmt(s.paid)}・${list.length} 筆</div>
