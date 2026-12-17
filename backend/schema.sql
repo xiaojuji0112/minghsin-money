@@ -88,3 +88,16 @@ CREATE TABLE IF NOT EXISTS events (
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS todos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL, note TEXT DEFAULT '', due TEXT NOT NULL,
+  author TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS todo_assignees (
+  todo_id INTEGER NOT NULL, username TEXT NOT NULL,
+  status INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (todo_id, username)
+);

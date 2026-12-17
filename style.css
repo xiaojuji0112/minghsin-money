@@ -262,3 +262,27 @@ body.locked #loginClose { display: none; }
   input[type="date"] { min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; }
   .field { min-width: 0; }
 }
+.todo-reminder { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; border-radius:12px; padding:11px 13px; font-weight:800; margin-bottom:12px; cursor:pointer; }
+.todo-card { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:14px; margin-bottom:12px; }
+.todo-card.done { opacity:.55; }
+.todo-card.done .todo-title { text-decoration:line-through; }
+.todo-head { display:flex; justify-content:space-between; gap:10px; align-items:start; }
+.todo-title { font-size:17px; font-weight:800; }
+.todo-due { font-weight:800; font-size:14px; white-space:nowrap; color:var(--muted); }
+.todo-due.overdue { color:var(--red); }
+.todo-due.today { color:#ea580c; }
+.todo-meta { color:var(--muted); font-size:13px; margin:5px 0 10px; }
+.todo-chips { display:flex; flex-wrap:wrap; gap:7px; }
+.todo-chip { border-radius:999px; padding:6px 11px; font-size:13px; font-weight:700; }
+.todo-chip.s0 { background:#fee2e2; color:#991b1b; }
+.todo-chip.s1 { background:#fef9c3; color:#854d0e; }
+.todo-chip.s2 { background:#dcfce7; color:#14532d; }
+.todo-mybtns { display:flex; gap:8px; margin-top:12px; }
+.todo-mybtns button { flex:1; border-radius:10px; padding:10px; font-weight:800; font-size:14px; cursor:pointer; }
+.todo-mybtns .b1 { background:#14532d; color:#fff; border:0; }
+.todo-mybtns .b2 { background:#fff; color:#14532d; border:2px solid #14532d; }
+.todo-people { display:flex; flex-wrap:wrap; gap:8px; margin-top:7px; }
+.todo-people label { display:flex; align-items:center; gap:6px; background:#f3efe3; border-radius:999px; padding:7px 12px; font-size:14px; color:var(--text); cursor:pointer; }
+.todo-people input { width:17px; height:17px; accent-color:var(--green); }
+.bottom-nav .nav-btn { font-size:13px; }
+@media (max-width:640px){ .bottom-nav .nav-btn { font-size:12px; padding:8px 1px; } }

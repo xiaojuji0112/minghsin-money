@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="style.css?v=36">
 </head>
 <body>
 <header class="topbar">
@@ -130,6 +130,7 @@
   </section>
 
   <section id="view-board" class="view">
+    <div id="todoReminder" class="todo-reminder hidden"></div>
     <button id="annOpenBtn" class="primary-btn" type="button" style="margin-bottom:14px">發布公告</button>
     <div id="boardList" class="board-list"></div>
     <p id="boardStatus" class="status"></p>
@@ -204,6 +205,11 @@
       <div id="calDayList"></div>
     </div>
   </section>
+  <section id="view-todos" class="view">
+    <button id="todoOpenBtn" class="primary-btn" type="button" style="margin-bottom:14px">＋ 新增待辦</button>
+    <div id="todoList"></div>
+    <p id="todoStatus" class="status"></p>
+  </section>
 </main>
 
 <nav class="bottom-nav">
@@ -212,6 +218,7 @@
   <button type="button" data-section="board" class="nav-btn"><span>布告欄</span></button>
   <button type="button" data-section="contacts" class="nav-btn"><span>通訊錄</span></button>
   <button type="button" data-section="calendar" class="nav-btn"><span>行事曆</span></button>
+  <button type="button" data-section="todos" class="nav-btn"><span>工作待辦</span></button>
 </nav>
 
 <div id="detailSheet" class="sheet-backdrop hidden">
@@ -329,6 +336,29 @@
   </div>
 </div>
 
+<div id="todoSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div><h2 id="todoFormTitle">新增待辦</h2></div>
+      <button id="todoClose" class="chip-btn" type="button" aria-label="關閉">✕</button>
+    </div>
+    <label class="field">事情
+      <input id="todoTitle" type="text" maxlength="80" placeholder="例如 上傳施工照片">
+    </label>
+    <label class="field">說明（可空）
+      <textarea id="todoNote" rows="3" maxlength="500" placeholder="補充說明"></textarea>
+    </label>
+    <label class="field">期限
+      <input id="todoDue" type="date">
+    </label>
+    <div class="field">指派給誰（可多選）
+      <div id="todoPeople" class="todo-people"></div>
+    </div>
+    <button id="todoSubmit" class="primary-btn" type="button">新增待辦</button>
+    <p id="todoFormStatus" class="status"></p>
+  </div>
+</div>
+
 <div id="claimSheet" class="sheet-backdrop hidden">
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head">
@@ -363,6 +393,6 @@
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=36"></script>
 </body>
 </html>

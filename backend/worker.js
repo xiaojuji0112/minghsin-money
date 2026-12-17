@@ -123,7 +123,11 @@ async function state(db, me = null) {
     "SELECT id, date, title, note, author FROM events ORDER BY date, id").all()).results : [];
   const auditLog = me && me.role === "admin" ? (await db.prepare(
     "SELECT id, actor, action, target, detail, created_at FROM audit_log ORDER BY id DESC LIMIT 200").all()).results : [];
-  return { people, transactions: txs, claims, announcements, contacts, events, audit_log: auditLog, setup_required: setupRequired, me };
+  const todos = me ? (await db.prepare(
+    "SELECT id, title, note, due, author FROM todos ORDER BY due, id").all()).results : [];
+  const todoAssignees = me ? (await db.prepare(
+    "SELECT todo_id, username, status FROM todo_assignees ORDER BY todo_id, username").all()).results : [];
+  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -533,6 +537,63 @@ export default {
         if (!old) return err("找不到這個行程", 404);
         await db.prepare("DELETE FROM events WHERE id=?").bind(Number(eventMatch[1])).run();
         await audit(db, me.username, "刪除行程", old.date, old.title);
+        return json({ ok: true });
+      }
+
+      // Todos （工作待辦）: any logged-in user can create; creator/admin edit/delete;
+      // assignees update their own status (0 未回覆 1 已回覆 2 已完成）.
+      if (path === "/api/todos" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        const names = Array.isArray(body.assignees) ? [...new Set(body.assignees.map((n) => cleanText(n, 30)).filter(Boolean))].slice(0, 40) : [];
+        if (!title || !validDate(body.due) || !names.length) return err("請填標題、期限，並至少選一個人");
+        const r = await db.prepare("INSERT INTO todos(title,note,due,author) VALUES(?,?,?,?)")
+          .bind(title, cleanText(body.note, 500), body.due, me.username).run();
+        for (const n of names)
+          await db.prepare("INSERT OR IGNORE INTO todo_assignees(todo_id,username,status) VALUES(?,?,0)")
+            .bind(r.meta.last_row_id, n).run();
+        await audit(db, me.username, "新增待辦", body.due, `${title}（${names.join("、")}）`);
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const todoStatusMatch = path.match(/^\/api\/todos\/(\d+)\/status$/);
+      if (todoStatusMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const status = Number(body.status);
+        if (![0, 1, 2].includes(status)) return err("狀態不正確");
+        const who = isAdminUser && body.username ? cleanText(body.username, 30) : me.username;
+        const r = await db.prepare("UPDATE todo_assignees SET status=? WHERE todo_id=? AND username=?")
+          .bind(status, Number(todoStatusMatch[1]), who).run();
+        if (!r.meta.changes) return err("你不在這筆待辦的名單裡", 403);
+        await audit(db, me.username, "待辦狀態", who, ["未回覆", "已回覆", "已完成"][status]);
+        return json({ ok: true });
+      }
+      const todoMatch = path.match(/^\/api\/todos\/(\d+)$/);
+      if (todoMatch && (req.method === "PUT" || req.method === "DELETE")) {
+        const old = await db.prepare("SELECT title, due, author FROM todos WHERE id=?")
+          .bind(Number(todoMatch[1])).first();
+        if (!old) return err("找不到這筆待辦", 404);
+        if (!isAdminUser && old.author !== me.username) return err("只有建立者或管理員可以修改", 403);
+        if (req.method === "DELETE") {
+          await db.prepare("DELETE FROM todo_assignees WHERE todo_id=?").bind(Number(todoMatch[1])).run();
+          await db.prepare("DELETE FROM todos WHERE id=?").bind(Number(todoMatch[1])).run();
+          await audit(db, me.username, "刪除待辦", old.due, old.title);
+          return json({ ok: true });
+        }
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        const names = Array.isArray(body.assignees) ? [...new Set(body.assignees.map((n) => cleanText(n, 30)).filter(Boolean))].slice(0, 40) : [];
+        if (!title || !validDate(body.due) || !names.length) return err("請填標題、期限，並至少選一個人");
+        await db.prepare("UPDATE todos SET title=?, note=?, due=?, updated_at=datetime('now') WHERE id=?")
+          .bind(title, cleanText(body.note, 500), body.due, Number(todoMatch[1])).run();
+        const cur = (await db.prepare("SELECT username FROM todo_assignees WHERE todo_id=?")
+          .bind(Number(todoMatch[1])).all()).results.map((x) => x.username);
+        for (const n of cur) if (!names.includes(n))
+          await db.prepare("DELETE FROM todo_assignees WHERE todo_id=? AND username=?")
+            .bind(Number(todoMatch[1]), n).run();
+        for (const n of names)
+          await db.prepare("INSERT OR IGNORE INTO todo_assignees(todo_id,username,status) VALUES(?,?,0)")
+            .bind(Number(todoMatch[1]), n).run();
+        await audit(db, me.username, "修改待辦", body.due, title);
         return json({ ok: true });
       }
 

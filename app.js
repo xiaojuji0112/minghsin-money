@@ -961,7 +961,101 @@ async function deleteEvent(id) {
   } catch (err) { alert(err.message); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); showView(); }
+
+/* ---------- todos （工作待辦） ---------- */
+let editingTodoId = null;
+const TODO_STATUS = ["未回覆", "已回覆", "已完成"];
+
+function todoAssignees(id) {
+  return (state.todo_assignees || []).filter((a) => a.todo_id === id);
+}
+function renderTodos() {
+  const today = isoDate(new Date());
+  const mine = me() ? (state.todo_assignees || []).filter(
+    (a) => a.username === me().username && a.status === 0).length : 0;
+  const rem = $("todoReminder");
+  rem.classList.toggle("hidden", !mine);
+  if (mine) rem.textContent = `你有 ${mine} 件待辦未回覆，點這裡查看`;
+  const list = [...(state.todos || [])].map((t) => {
+    const asg = todoAssignees(t.id);
+    return { ...t, asg, allDone: asg.length > 0 && asg.every((a) => a.status === 2) };
+  }).sort((a, b) => (a.allDone - b.allDone) || a.due.localeCompare(b.due) || a.id - b.id);
+  $("todoList").innerHTML = list.length ? list.map((t) => {
+    const replied = t.asg.filter((a) => a.status >= 1).length;
+    const dueCls = t.allDone ? "" : t.due < today ? "overdue" : t.due === today ? "today" : "";
+    const dueTxt = t.allDone ? t.due.slice(5).replace("-", "/")
+      : t.due < today ? `已逾期・${t.due.slice(5).replace("-", "/")}`
+      : t.due === today ? `今天到期・${t.due.slice(5).replace("-", "/")}`
+      : `期限 ${t.due.slice(5).replace("-", "/")}`;
+    const myAsg = me() ? t.asg.find((a) => a.username === me().username) : null;
+    const canEdit = isAdmin() || (me() && t.author === me().username);
+    return `<article class="todo-card ${t.allDone ? "done" : ""}">
+      <div class="todo-head"><div class="todo-title">${esc(t.title)}</div>
+      <div class="todo-due ${dueCls}">${dueTxt}</div></div>
+      <div class="todo-meta">${t.note ? esc(t.note) + " ・ " : ""}建立者：${esc(t.author || "")} ・ 進度 ${replied}/${t.asg.length} 已回覆${t.allDone ? " ・ 全部完成 ✓" : ""}</div>
+      <div class="todo-chips">${t.asg.map((a) =>
+        `<span class="todo-chip s${a.status}">${esc(a.username)} ${a.status === 2 ? "✓ " : ""}${TODO_STATUS[a.status]}</span>`).join("")}</div>
+      ${myAsg && !t.allDone ? `<div class="todo-mybtns">
+        <button type="button" class="b1" data-todo-status="${t.id}:1">我已回覆</button>
+        <button type="button" class="b2" data-todo-status="${t.id}:2">我已完成</button></div>` : ""}
+      ${canEdit ? `<div class="row-actions">
+        <button type="button" data-todo-edit="${t.id}">修改</button>
+        <button type="button" class="del" data-todo-del="${t.id}">刪除</button></div>` : ""}
+    </article>`;
+  }).join("") : `<div class="empty">目前沒有待辦</div>`;
+  document.querySelectorAll("[data-todo-status]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      const [id, st] = el.dataset.todoStatus.split(":").map(Number);
+      try { await api(`/api/todos/${id}/status`, { method: "PUT", body: JSON.stringify({ status: st }) }); await loadState(); }
+      catch (e) { alert(e.message); }
+    }));
+  document.querySelectorAll("[data-todo-edit]").forEach((el) =>
+    el.addEventListener("click", () => editTodo(Number(el.dataset.todoEdit))));
+  document.querySelectorAll("[data-todo-del]").forEach((el) =>
+    el.addEventListener("click", () => deleteTodo(Number(el.dataset.todoDel))));
+}
+function fillTodoPeople(selected) {
+  $("todoPeople").innerHTML = (state.people || []).map((p) =>
+    `<label><input type="checkbox" value="${esc(p.name)}" ${selected.includes(p.name) ? "checked" : ""}>${esc(p.name)}</label>`).join("");
+}
+function openTodoForm(todo) {
+  editingTodoId = todo ? todo.id : null;
+  $("todoFormTitle").textContent = todo ? "修改待辦" : "新增待辦";
+  $("todoSubmit").textContent = todo ? "儲存修改" : "新增待辦";
+  $("todoTitle").value = todo ? todo.title : "";
+  $("todoNote").value = todo ? (todo.note || "") : "";
+  $("todoDue").value = todo ? todo.due : isoDate(new Date());
+  fillTodoPeople(todo ? todoAssignees(todo.id).map((a) => a.username) : []);
+  setStatus("todoFormStatus", "");
+  $("todoSheet").classList.remove("hidden");
+}
+function editTodo(id) {
+  const t = (state.todos || []).find((x) => x.id === id);
+  if (t) openTodoForm(t);
+}
+async function submitTodo() {
+  const title = $("todoTitle").value.trim();
+  const assignees = [...document.querySelectorAll("#todoPeople input:checked")].map((i) => i.value);
+  if (!title) { setStatus("todoFormStatus", "請輸入事情", "error"); return; }
+  if (!$("todoDue").value) { setStatus("todoFormStatus", "請選期限", "error"); return; }
+  if (!assignees.length) { setStatus("todoFormStatus", "請至少選一個人", "error"); return; }
+  const body = { title, note: $("todoNote").value.trim(), due: $("todoDue").value, assignees };
+  $("todoSubmit").disabled = true;
+  try {
+    if (editingTodoId) await api("/api/todos/" + editingTodoId, { method: "PUT", body: JSON.stringify(body) });
+    else await api("/api/todos", { method: "POST", body: JSON.stringify(body) });
+    $("todoSheet").classList.add("hidden");
+    await loadState();
+  } catch (e) { setStatus("todoFormStatus", e.message, "error"); }
+  $("todoSubmit").disabled = false;
+}
+async function deleteTodo(id) {
+  if (!confirm("確定刪除這筆待辦？")) return;
+  try { await api("/api/todos/" + id, { method: "DELETE" }); await loadState(); }
+  catch (e) { alert(e.message); }
+}
+
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); renderTodos(); showView(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "board";
@@ -1024,6 +1118,10 @@ $("calNext").addEventListener("click", () => { calCursor.setMonth(calCursor.getM
 $("calSubmit").addEventListener("click", submitEvent);
 $("calCancel").addEventListener("click", resetCalForm);
 $("annOpenBtn").addEventListener("click", () => { resetAnnForm(); $("annSheet").classList.remove("hidden"); });
+$("todoOpenBtn").addEventListener("click", () => openTodoForm(null));
+$("todoClose").addEventListener("click", () => $("todoSheet").classList.add("hidden"));
+$("todoSubmit").addEventListener("click", submitTodo);
+$("todoReminder").addEventListener("click", () => { currentSection = "todos"; showView(); });
 $("annClose").addEventListener("click", () => { resetAnnForm(); $("annSheet").classList.add("hidden"); });
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });
