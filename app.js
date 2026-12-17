@@ -180,7 +180,11 @@ function renderMonth() {
     ? "紅色＝儲值　綠色＝扣餐費　點任一格可修改金額"
     : "紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額";
   let html = "<tr><th>姓名</th><th>餐費剩餘</th>";
-  for (let d = 1; d <= days; d++) html += `<th>${m + 1}/${d}</th>`;
+  const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+  for (let d = 1; d <= days; d++) {
+    const wd = new Date(y, m, d).getDay();
+    html += `<th class="${wd === 0 || wd === 6 ? "weekend" : ""}">${m + 1}/${d}<br><span class="weekday">(${WEEK[wd]})</span></th>`;
+  }
   html += "</tr>";
   for (const p of state.people.filter((x) => x.active)) {
     html += `<tr><td>${esc(p.name)}</td><td class="balance-cell ${p.balance < 0 ? "neg" : "pos"}">${fmt(p.balance)}</td>`;
