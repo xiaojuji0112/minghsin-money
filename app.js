@@ -855,7 +855,7 @@ async function uploadAvatar(id, file) {
   } catch (e) { setStatus("personStatus", "頭像上傳失敗：" + e.message, "error"); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); showView(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "board";
