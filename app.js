@@ -173,7 +173,7 @@ function renderMonth() {
   for (let d = 1; d <= days; d++) html += `<th>${m + 1}/${d}</th>`;
   html += "</tr>";
   for (const p of state.people.filter((x) => x.active)) {
-    html += `<tr><td>${esc(p.name)}</td><td class="balance-cell ${p.balance < 0 ? "pos" : ""}">${fmt(p.balance)}</td>`;
+    html += `<tr><td>${esc(p.name)}</td><td class="balance-cell ${p.balance < 0 ? "neg" : "pos"}">${fmt(p.balance)}</td>`;
     for (let d = 1; d <= days; d++) {
       const v = byPersonDay.get(p.id + "|" + d) || 0;
       const date = prefix + String(d).padStart(2, "0");
