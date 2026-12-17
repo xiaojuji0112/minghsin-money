@@ -161,9 +161,9 @@ td.editable:active { background: #ffedd5; }
      Home/admin stay at the readable 880px column. Mobile is untouched. */
   main:has(#view-month.active) { max-width: 1860px; }
   #view-month table { font-size: 15px; }
-  #view-month th, #view-month td { padding: 9px 10px; }
+  #view-month th, #view-month td { padding: 9px 6px; }
   #view-month th:not(:first-child):not(:nth-child(2)),
-  #view-month td:not(:first-child):not(.balance-cell) { min-width: 54px; }
+  #view-month td:not(:first-child):not(.balance-cell) { min-width: 47px; }
 }
 @media (max-width: 380px) {
   .person-card .balance { font-size: 22px; }
