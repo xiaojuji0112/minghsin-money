@@ -65,6 +65,9 @@
     </div>
 
     <div id="adminPanel" class="hidden">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:12px">
+        <button id="auditOpenBtn" class="chip-btn" type="button">操作紀錄</button>
+      </div>
       <div class="panel">
         <h2>帳號管理</h2>
         <div id="accountList" class="detail-list"></div>
@@ -121,11 +124,6 @@
     <p class="hint claims-hint">零用金請領：點一個人看他的明細、證明與請款狀態。</p>
     <div id="claimsPeople" class="people-list"></div>
     <p id="claimsStatus" class="status"></p>
-    <div id="auditPanel" class="panel hidden">
-      <h2>操作紀錄（管理員）</h2>
-      <p class="hint">零用金請領的新增、修改、刪除與勾選紀錄，只有管理員看得到。</p>
-      <div id="auditList"></div>
-    </div>
   </section>
 
   <section id="view-board" class="view">
@@ -208,6 +206,21 @@
     <button id="todoOpenBtn" class="primary-btn" type="button" style="margin-bottom:14px">＋ 新增待辦</button>
     <div id="todoList"></div>
     <p id="todoStatus" class="status"></p>
+  </section>
+  <section id="view-audit" class="view">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h2 style="margin:0">操作紀錄</h2>
+        <button id="auditBackBtn" class="chip-btn" type="button">回管理</button>
+      </div>
+      <p class="hint">只有管理員看得到，每頁 20 筆，新的在上面。</p>
+      <div id="auditList"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px">
+        <button id="auditPrev" class="chip-btn" type="button">‹ 上一頁</button>
+        <span id="auditPageInfo" class="hint"></span>
+        <button id="auditNext" class="chip-btn" type="button">下一頁 ›</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -392,6 +405,6 @@
   </div>
 </div>
 
-<script src="app.js?v=36"></script>
+<script src="app.js?v=37"></script>
 </body>
 </html>

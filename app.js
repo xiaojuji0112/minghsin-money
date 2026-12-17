@@ -450,17 +450,24 @@ function renderClaims() {
   }).join("");
   document.querySelectorAll("[data-claim-person]").forEach((el) =>
     el.addEventListener("click", () => openClaims(Number(el.dataset.claimPerson))));
-  $("auditPanel").classList.toggle("hidden", !isAdmin());
-  if (isAdmin()) {
-    const logs = state.audit_log || [];
-    $("auditList").innerHTML = logs.length ? logs.map((l) => `
-      <div class="audit-row">
-        <span class="a-time">${esc(String(l.created_at || "").replace("T", " ").slice(0, 16))}</span>
-        <span class="a-action">${esc(l.actor)} ${esc(l.action)}</span>
-        ${l.target ? `（${esc(l.target)}）` : ""}<br>${esc(l.detail)}
-      </div>`).join("")
-      : `<div class="empty">還沒有操作紀錄</div>`;
-  }
+}
+
+let auditPage = 0;
+function renderAudit() {
+  const logs = isAdmin() ? (state.audit_log || []) : [];
+  const pages = Math.max(1, Math.ceil(logs.length / 20));
+  auditPage = Math.min(auditPage, pages - 1);
+  const page = logs.slice(auditPage * 20, auditPage * 20 + 20);
+  $("auditList").innerHTML = page.length ? page.map((l) => `
+    <div class="audit-row">
+      <span class="a-time">${esc(String(l.created_at || "").replace("T", " ").slice(0, 16))}</span>
+      <span class="a-action">${esc(l.actor)} ${esc(l.action)}</span>
+      ${l.target ? `（${esc(l.target)}）` : ""}<br>${esc(l.detail)}
+    </div>`).join("")
+    : `<div class="empty">還沒有操作紀錄</div>`;
+  $("auditPageInfo").textContent = `第 ${auditPage + 1} / ${pages} 頁（共 ${logs.length} 筆）`;
+  $("auditPrev").disabled = auditPage <= 0;
+  $("auditNext").disabled = auditPage >= pages - 1;
 }
 
 function resetClaimForm() {
@@ -1055,7 +1062,7 @@ async function deleteTodo(id) {
   catch (e) { alert(e.message); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); renderTodos(); showView(); }
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); renderTodos(); renderAudit(); showView(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "board";
@@ -1118,6 +1125,10 @@ $("calNext").addEventListener("click", () => { calCursor.setMonth(calCursor.getM
 $("calSubmit").addEventListener("click", submitEvent);
 $("calCancel").addEventListener("click", resetCalForm);
 $("annOpenBtn").addEventListener("click", () => { resetAnnForm(); $("annSheet").classList.remove("hidden"); });
+$("auditOpenBtn").addEventListener("click", () => { auditPage = 0; renderAudit(); currentSection = "audit"; showView(); });
+$("auditBackBtn").addEventListener("click", () => { currentSection = "meal"; currentMealTab = "admin"; showView(); });
+$("auditPrev").addEventListener("click", () => { auditPage--; renderAudit(); });
+$("auditNext").addEventListener("click", () => { auditPage++; renderAudit(); });
 $("todoOpenBtn").addEventListener("click", () => openTodoForm(null));
 $("todoClose").addEventListener("click", () => $("todoSheet").classList.add("hidden"));
 $("todoSubmit").addEventListener("click", submitTodo);
