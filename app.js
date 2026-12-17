@@ -139,6 +139,9 @@ function renderMonth() {
     const key = t.person_id + "|" + Number(t.date.slice(8));
     byPersonDay.set(key, (byPersonDay.get(key) || 0) + t.amount);
   }
+  $("monthHint").textContent = isAdmin()
+    ? "紅色＝儲值　綠色＝扣餐費　點任一格可修改金額"
+    : "紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額";
   let html = "<tr><th>姓名</th><th>餐費剩餘</th>";
   for (let d = 1; d <= days; d++) html += `<th>${m + 1}/${d}</th>`;
   html += "</tr>";
@@ -146,11 +149,105 @@ function renderMonth() {
     html += `<tr><td>${esc(p.name)}</td><td class="balance-cell ${p.balance < 0 ? "pos" : ""}">${fmt(p.balance)}</td>`;
     for (let d = 1; d <= days; d++) {
       const v = byPersonDay.get(p.id + "|" + d) || 0;
-      html += `<td class="${v > 0 ? "pos" : v < 0 ? "neg" : "zero"}">${v === 0 ? 0 : fmt(v)}</td>`;
+      const date = prefix + String(d).padStart(2, "0");
+      html += `<td class="${v > 0 ? "pos" : v < 0 ? "neg" : "zero"}${isAdmin() ? " editable" : ""}"
+        data-cell-person="${p.id}" data-cell-date="${date}">${v === 0 ? 0 : fmt(v)}</td>`;
     }
     html += "</tr>";
   }
   $("monthTable").innerHTML = html;
+  if (isAdmin()) {
+    document.querySelectorAll("[data-cell-person]").forEach((el) =>
+      el.addEventListener("click", () =>
+        openCellEditor(Number(el.dataset.cellPerson), el.dataset.cellDate)));
+  }
+}
+
+/* ---------- month cell editor (admin only) ---------- */
+let cellCtx = null; // { personId, date, editingId }
+let cellType = "deduct";
+
+function setCellType(type) {
+  cellType = type;
+  $("cellTypeDeduct").classList.toggle("active", type === "deduct");
+  $("cellTypeTopup").classList.toggle("active", type === "topup");
+}
+
+function cellTxs() {
+  return state.transactions.filter(
+    (t) => t.person_id === cellCtx.personId && t.date === cellCtx.date);
+}
+
+function fillCellForm(tx) {
+  cellCtx.editingId = tx ? tx.id : null;
+  if (tx) {
+    setCellType(tx.amount > 0 ? "topup" : "deduct");
+    $("cellAmount").value = Math.abs(tx.amount);
+    $("cellNote").value = tx.note || "";
+  } else {
+    setCellType("deduct");
+    $("cellAmount").value = "";
+    $("cellNote").value = "";
+  }
+  $("cellClear").classList.toggle("hidden", !tx);
+  $("cellSave").textContent = tx ? "儲存修改" : "新增這筆";
+  document.querySelectorAll("#cellTxList .detail-row").forEach((el) =>
+    el.classList.toggle("selected", Number(el.dataset.cellTx) === cellCtx.editingId));
+}
+
+function openCellEditor(personId, date) {
+  if (!isAdmin()) return;
+  const p = state.people.find((x) => x.id === personId);
+  if (!p) return;
+  cellCtx = { personId, date, editingId: null };
+  $("cellTitle").textContent = p.name;
+  $("cellSubtitle").textContent = date + "　目前餘額 $" + fmt(p.balance);
+  const txs = cellTxs();
+  $("cellTxList").innerHTML = txs.length > 1 ? txs.map((t) => `
+    <div class="detail-row" data-cell-tx="${t.id}">
+      <div><div class="d-note">${t.amount > 0 ? "儲值" : "扣餐費"}${t.note ? "・" + esc(t.note) : ""}</div>
+      <div class="d-date">點這筆來修改</div></div>
+      <div class="d-amount ${t.amount > 0 ? "pos" : "neg"}">${t.amount > 0 ? "+" : ""}${fmt(t.amount)}</div>
+    </div>`).join("") : "";
+  document.querySelectorAll("[data-cell-tx]").forEach((el) =>
+    el.addEventListener("click", () =>
+      fillCellForm(cellTxs().find((t) => t.id === Number(el.dataset.cellTx)))));
+  $("cellNew").classList.toggle("hidden", txs.length <= 1);
+  setStatus("cellStatus", "");
+  fillCellForm(txs.length === 1 ? txs[0] : txs.length > 1 ? txs[0] : null);
+  $("cellSheet").classList.remove("hidden");
+}
+
+async function saveCell() {
+  const amount = Number($("cellAmount").value);
+  if (!Number.isInteger(amount) || amount < 0) {
+    setStatus("cellStatus", "請輸入正確金額", "error"); return;
+  }
+  const signed = cellType === "deduct" ? -amount : amount;
+  $("cellSave").disabled = true;
+  try {
+    if (amount === 0) {
+      if (cellCtx.editingId)
+        await api("/api/transactions/" + cellCtx.editingId, { method: "DELETE" });
+    } else if (cellCtx.editingId) {
+      const t = cellTxs().find((x) => x.id === cellCtx.editingId);
+      await api("/api/transactions/" + cellCtx.editingId, {
+        method: "PUT",
+        body: JSON.stringify({ date: cellCtx.date, amount: signed, note: $("cellNote").value.trim() || (t ? t.note : "") }),
+      });
+    } else {
+      await api("/api/transactions", {
+        method: "POST",
+        body: JSON.stringify({ person_id: cellCtx.personId, date: cellCtx.date, amount: signed, note: $("cellNote").value.trim() }),
+      });
+    }
+    const personId = cellCtx.personId, date = cellCtx.date;
+    $("cellSheet").classList.add("hidden");
+    await loadState();
+    const p = state.people.find((x) => x.id === personId);
+    setStatus("monthStatus", `已更新 ${p.name} ${date}，目前餘額 $${fmt(p.balance)}`, "ok");
+  } catch (e) { setStatus("cellStatus", e.message, "error"); }
+  $("cellSave").disabled = false;
 }
 
 /* ---------- admin ---------- */
@@ -240,6 +337,15 @@ $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });
 $("prevMonth").addEventListener("click", () => { monthCursor.setMonth(monthCursor.getMonth() - 1); renderMonth(); });
 $("nextMonth").addEventListener("click", () => { monthCursor.setMonth(monthCursor.getMonth() + 1); renderMonth(); });
+$("cellTypeDeduct").addEventListener("click", () => setCellType("deduct"));
+$("cellTypeTopup").addEventListener("click", () => setCellType("topup"));
+$("cellSave").addEventListener("click", saveCell);
+$("cellNew").addEventListener("click", () => fillCellForm(null));
+$("cellClear").addEventListener("click", () => { $("cellAmount").value = 0; saveCell(); });
+$("cellClose").addEventListener("click", () => $("cellSheet").classList.add("hidden"));
+$("cellSheet").addEventListener("click", (e) => {
+  if (e.target === $("cellSheet")) $("cellSheet").classList.add("hidden");
+});
 $("editSave").addEventListener("click", saveEditTx);
 $("detailClose").addEventListener("click", () => {
   $("detailSheet").classList.add("hidden");

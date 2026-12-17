@@ -76,6 +76,14 @@ td.balance-cell { font-weight: 800; background: #fff7ed; }
 td.pos { color: var(--red); font-weight: 700; }
 td.neg { color: var(--green-2); }
 td.zero { color: #c9c4b4; }
+td.editable { cursor: pointer; }
+td.editable:active { background: #ffedd5; }
+.cell-actions { display: flex; gap: 10px; margin-top: 10px; }
+.cell-actions .chip-btn { flex: 1; }
+.cell-actions .danger { margin-left: 0; }
+#cellTxList { margin-bottom: 12px; }
+#cellTxList .detail-row { cursor: pointer; }
+#cellTxList .detail-row.selected { border-color: var(--orange); background: #fff7ed; }
 .panel { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 14px; }
 .panel h2 { font-size: 18px; margin-bottom: 12px; }
 .field { display: block; font-size: 14px; color: var(--muted); margin-bottom: 12px; }

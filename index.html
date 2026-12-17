@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money 餐費剩餘</title>
-<link rel="stylesheet" href="style.css?v=1">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <header class="topbar">
@@ -47,8 +47,9 @@
       <strong id="monthLabel" class="month-label"></strong>
       <button id="nextMonth" class="chip-btn" type="button">下個月 ›</button>
     </div>
-    <p class="hint">紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額</p>
+    <p class="hint" id="monthHint">紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額</p>
     <div class="table-wrap"><table id="monthTable"></table></div>
+    <p id="monthStatus" class="status"></p>
   </section>
 
   <section id="view-admin" class="view">
@@ -153,6 +154,35 @@
   </div>
 </div>
 
-<script src="app.js?v=1"></script>
+<div id="cellSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div>
+        <h2 id="cellTitle"></h2>
+        <p id="cellSubtitle"></p>
+      </div>
+      <button id="cellClose" class="chip-btn" type="button">關閉</button>
+    </div>
+    <div id="cellTxList" class="detail-list"></div>
+    <div class="segmented" role="group" aria-label="記帳類型">
+      <button id="cellTypeDeduct" type="button" class="seg active">扣餐費</button>
+      <button id="cellTypeTopup" type="button" class="seg">儲值</button>
+    </div>
+    <label class="field">金額（改成 0＝刪除這筆）
+      <input id="cellAmount" type="number" inputmode="numeric" min="0" placeholder="例如 150">
+    </label>
+    <label class="field">備註（可空）
+      <input id="cellNote" type="text" maxlength="60" placeholder="例如 午餐">
+    </label>
+    <button id="cellSave" class="primary-btn" type="button">儲存</button>
+    <div class="cell-actions">
+      <button id="cellNew" class="chip-btn hidden" type="button">新增一筆</button>
+      <button id="cellClear" class="chip-btn danger hidden" type="button">清除這筆</button>
+    </div>
+    <p id="cellStatus" class="status"></p>
+  </div>
+</div>
+
+<script src="app.js?v=2"></script>
 </body>
 </html>
