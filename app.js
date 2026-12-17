@@ -155,7 +155,7 @@ function renderMonth() {
     }
     html += "</tr>";
   }
-  // Bottom stats, same as the spreadsheet: total, daily remaining, daily change %.
+  // Bottom stats, same as the spreadsheet: total, daily remaining, daily change amount.
   const opening = state.transactions
     .filter((t) => t.date < prefix + "01")
     .reduce((s, t) => s + t.amount, 0);
@@ -165,7 +165,7 @@ function renderMonth() {
   }
   const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0);
   html += `<tr class="total-row"><td>總計</td><td class="balance-cell">${fmt(total)}</td>` +
-    `<td colspan="${days}" class="banner"></td></tr>`;
+    `<td colspan="${days}"></td></tr>`;
   let cum = opening;
   let remainRow = `<tr class="stat-row"><td colspan="2">每日剩餘金額</td>`;
   let pctRow = `<tr class="stat-row"><td colspan="2">每日增減金額</td>`;
