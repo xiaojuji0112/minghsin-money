@@ -256,3 +256,8 @@ body.locked #loginClose { display: none; }
 .cal-row:last-child { border-bottom: none; }
 
 .cal-holiday { font-size: 11px; font-weight: 700; }
+@media (max-width: 640px) {
+  #calPanel .field-row { flex-direction: column; }
+  #calPanel .field-row .field { width: 100%; }
+  input[type="date"] { min-width: 0; }
+}
