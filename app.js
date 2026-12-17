@@ -4,7 +4,7 @@ const fmt = (n) => (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("zh-TW");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let state = { people: [], transactions: [], setup_required: false };
+let state = { people: [], transactions: [], claims: [], announcements: [], setup_required: false };
 let sortByBalance = true;
 let txType = "deduct"; // deduct | topup
 let monthCursor = new Date(); monthCursor.setDate(1);
@@ -343,17 +343,250 @@ async function submitTx() {
   $("txSubmit").disabled = false;
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); }
+/* ---------- petty-cash claims （零用金請領） ---------- */
+let claimPersonId = null;
+let editingClaimId = null;
+
+function personClaims(personId) {
+  return (state.claims || []).filter((c) => c.person_id === personId);
+}
+function claimSums(list) {
+  return {
+    unpaid: list.filter((c) => !c.claimed).reduce((s, c) => s + c.amount, 0),
+    paid: list.filter((c) => c.claimed).reduce((s, c) => s + c.amount, 0),
+  };
+}
+
+function renderClaims() {
+  const all = claimSums(state.claims || []);
+  $("claimsUnpaid").textContent = "$" + fmt(all.unpaid);
+  $("claimsPaid").textContent = "$" + fmt(all.paid);
+  $("claimsPeople").innerHTML = state.people.filter((p) => p.active).map((p) => {
+    const list = personClaims(p.id);
+    const s = claimSums(list);
+    return `
+    <button type="button" class="person-card" data-claim-person="${p.id}">
+      <div class="name">${esc(p.name)}</div>
+      <div class="balance">$${fmt(s.unpaid)}</div>
+      <div class="claim-meta">未請款${s.unpaid ? " <b>待請</b>" : ""}・已請款 $${fmt(s.paid)}・${list.length} 筆</div>
+    </button>`;
+  }).join("");
+  document.querySelectorAll("[data-claim-person]").forEach((el) =>
+    el.addEventListener("click", () => openClaims(Number(el.dataset.claimPerson))));
+}
+
+function resetClaimForm() {
+  editingClaimId = null;
+  $("claimFormTitle").textContent = "新增請領";
+  $("claimSubmit").textContent = "新增請領";
+  $("claimCancel").classList.add("hidden");
+  $("claimDate").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
+  $("claimAmount").value = ""; $("claimDetail").value = "";
+  $("claimProof").checked = false; $("claimClaimed").checked = false;
+  setStatus("claimFormStatus", "");
+}
+
+function openClaims(personId) {
+  claimPersonId = personId;
+  const p = state.people.find((x) => x.id === personId);
+  if (!p) return;
+  const list = personClaims(personId);
+  const s = claimSums(list);
+  $("claimName").textContent = p.name;
+  $("claimTotals").textContent = `未請款 $${fmt(s.unpaid)}・已請款 $${fmt(s.paid)}`;
+  $("claimForm").classList.toggle("hidden", !isAdmin());
+  if (isAdmin() && editingClaimId === null) resetClaimForm();
+  $("claimList").innerHTML = list.length ? list.map((c) => `
+    <div class="detail-row">
+      <div>
+        <div class="d-date">${esc(c.date)}</div>
+        <div class="d-note">${esc(c.detail)}</div>
+        ${isAdmin() ? `<div class="claim-checks">
+          <label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}> 證明已給</label>
+          <label class="check"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""}> 已請款</label>
+        </div>
+        <div class="row-actions">
+          <button type="button" data-claim-edit="${c.id}">修改</button>
+          <button type="button" class="del" data-claim-del="${c.id}">刪除</button></div>`
+        : `<div>
+          <span class="badge ${c.proof_given ? "on" : "warn"}">${c.proof_given ? "證明已給" : "證明未給"}</span>
+          <span class="badge ${c.claimed ? "on" : "warn"}">${c.claimed ? "已請款" : "未請款"}</span>
+        </div>`}
+      </div>
+      <div class="d-amount">$${fmt(c.amount)}</div>
+    </div>`).join("")
+    : `<div class="empty">還沒有請領紀錄</div>`;
+  $("claimSheet").classList.remove("hidden");
+  document.querySelectorAll("[data-claim-proof]").forEach((el) =>
+    el.addEventListener("change", () => toggleClaim(Number(el.dataset.claimProof), "proof_given", el.checked)));
+  document.querySelectorAll("[data-claim-claimed]").forEach((el) =>
+    el.addEventListener("change", () => toggleClaim(Number(el.dataset.claimClaimed), "claimed", el.checked)));
+  document.querySelectorAll("[data-claim-edit]").forEach((el) =>
+    el.addEventListener("click", () => editClaim(Number(el.dataset.claimEdit))));
+  document.querySelectorAll("[data-claim-del]").forEach((el) =>
+    el.addEventListener("click", () => deleteClaim(Number(el.dataset.claimDel))));
+}
+
+async function toggleClaim(id, field, value) {
+  const c = (state.claims || []).find((x) => x.id === id);
+  if (!c) return;
+  try {
+    await api("/api/claims/" + id, {
+      method: "PUT",
+      body: JSON.stringify({ ...c, [field]: value }),
+    });
+    await loadState(); openClaims(claimPersonId);
+  } catch (e) { alert(e.message); openClaims(claimPersonId); }
+}
+
+function editClaim(id) {
+  const c = (state.claims || []).find((x) => x.id === id);
+  if (!c) return;
+  editingClaimId = id;
+  $("claimFormTitle").textContent = "修改請領";
+  $("claimSubmit").textContent = "儲存修改";
+  $("claimCancel").classList.remove("hidden");
+  $("claimDate").value = c.date;
+  $("claimAmount").value = c.amount;
+  $("claimDetail").value = c.detail;
+  $("claimProof").checked = !!c.proof_given;
+  $("claimClaimed").checked = !!c.claimed;
+  setStatus("claimFormStatus", "");
+  $("claimForm").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function submitClaim() {
+  const amount = Number($("claimAmount").value);
+  const detail = $("claimDetail").value.trim();
+  if (!Number.isInteger(amount) || amount <= 0) {
+    setStatus("claimFormStatus", "請輸入正確金額", "error"); return;
+  }
+  if (!detail) { setStatus("claimFormStatus", "請輸入明細", "error"); return; }
+  const body = {
+    person_id: claimPersonId, date: $("claimDate").value, detail, amount,
+    proof_given: $("claimProof").checked, claimed: $("claimClaimed").checked,
+  };
+  $("claimSubmit").disabled = true;
+  try {
+    if (editingClaimId)
+      await api("/api/claims/" + editingClaimId, { method: "PUT", body: JSON.stringify(body) });
+    else
+      await api("/api/claims", { method: "POST", body: JSON.stringify(body) });
+    editingClaimId = null;
+    await loadState(); openClaims(claimPersonId);
+  } catch (e) { setStatus("claimFormStatus", e.message, "error"); }
+  $("claimSubmit").disabled = false;
+}
+
+async function deleteClaim(id) {
+  if (!confirm("確定刪除這筆請領紀錄？")) return;
+  try {
+    await api("/api/claims/" + id, { method: "DELETE" });
+    if (editingClaimId === id) editingClaimId = null;
+    await loadState(); openClaims(claimPersonId);
+  } catch (e) { alert(e.message); }
+}
+
+/* ---------- bulletin board （布告欄） ---------- */
+let editingAnnId = null;
+
+function resetAnnForm() {
+  editingAnnId = null;
+  $("boardFormTitle").textContent = "發布公告";
+  $("annSubmit").textContent = "發布公告";
+  $("annCancel").classList.add("hidden");
+  $("annTitle").value = ""; $("annBody").value = "";
+  setStatus("annStatus", "");
+}
+
+function renderBoard() {
+  $("boardForm").classList.toggle("hidden", !isAdmin());
+  const list = state.announcements || [];
+  $("boardList").innerHTML = list.length ? list.map((a) => `
+    <article class="ann-card">
+      <h3>${esc(a.title)}</h3>
+      <div class="ann-date">${esc(String(a.created_at || "").slice(0, 10))}</div>
+      ${a.body ? `<div class="ann-body">${esc(a.body)}</div>` : ""}
+      ${isAdmin() ? `<div class="row-actions">
+        <button type="button" data-ann-edit="${a.id}">修改</button>
+        <button type="button" class="del" data-ann-del="${a.id}">刪除</button></div>` : ""}
+    </article>`).join("")
+    : `<div class="empty">目前沒有公告</div>`;
+  document.querySelectorAll("[data-ann-edit]").forEach((el) =>
+    el.addEventListener("click", () => editAnn(Number(el.dataset.annEdit))));
+  document.querySelectorAll("[data-ann-del]").forEach((el) =>
+    el.addEventListener("click", () => deleteAnn(Number(el.dataset.annDel))));
+}
+
+function editAnn(id) {
+  const a = (state.announcements || []).find((x) => x.id === id);
+  if (!a) return;
+  editingAnnId = id;
+  $("boardFormTitle").textContent = "修改公告";
+  $("annSubmit").textContent = "儲存修改";
+  $("annCancel").classList.remove("hidden");
+  $("annTitle").value = a.title;
+  $("annBody").value = a.body || "";
+  setStatus("annStatus", "");
+  $("boardForm").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function submitAnn() {
+  const title = $("annTitle").value.trim();
+  if (!title) { setStatus("annStatus", "請輸入公告標題", "error"); return; }
+  const body = { title, body: $("annBody").value.trim() };
+  $("annSubmit").disabled = true;
+  try {
+    if (editingAnnId)
+      await api("/api/announcements/" + editingAnnId, { method: "PUT", body: JSON.stringify(body) });
+    else
+      await api("/api/announcements", { method: "POST", body: JSON.stringify(body) });
+    resetAnnForm();
+    await loadState();
+    setStatus("annStatus", "已發布", "ok");
+  } catch (e) { setStatus("annStatus", e.message, "error"); }
+  $("annSubmit").disabled = false;
+}
+
+async function deleteAnn(id) {
+  if (!confirm("確定刪除這則公告？")) return;
+  try {
+    await api("/api/announcements/" + id, { method: "DELETE" });
+    if (editingAnnId === id) resetAnnForm();
+    await loadState();
+  } catch (e) { alert(e.message); }
+}
+
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); }
 
 /* ---------- wiring ---------- */
+let currentSection = "meal";
+let currentMealTab = "home";
+function showView() {
+  document.querySelectorAll(".nav-btn").forEach((b) =>
+    b.classList.toggle("active", b.dataset.section === currentSection));
+  $("mealTabs").classList.toggle("hidden", currentSection !== "meal");
+  document.querySelectorAll("[data-meal-tab]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.mealTab === currentMealTab));
+  const viewId = currentSection === "meal" ? "view-" + currentMealTab : "view-" + currentSection;
+  document.querySelectorAll(".view").forEach((v) =>
+    v.classList.toggle("active", v.id === viewId));
+}
 document.querySelectorAll(".nav-btn").forEach((btn) =>
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
-    document.querySelectorAll(".view").forEach((v) =>
-      v.classList.toggle("active", v.id === "view-" + btn.dataset.view));
-  }));
-$("adminBtn").addEventListener("click", () =>
-  document.querySelector('[data-view="admin"]').click());
+  btn.addEventListener("click", () => { currentSection = btn.dataset.section; showView(); }));
+document.querySelectorAll("[data-meal-tab]").forEach((btn) =>
+  btn.addEventListener("click", () => { currentMealTab = btn.dataset.mealTab; showView(); }));
+$("adminBtn").addEventListener("click", () => {
+  currentSection = "meal"; currentMealTab = "admin"; showView();
+});
+$("claimClose").addEventListener("click", () => $("claimSheet").classList.add("hidden"));
+$("claimSheet").addEventListener("click", (e) => {
+  if (e.target === $("claimSheet")) $("claimSheet").classList.add("hidden");
+});
+$("claimSubmit").addEventListener("click", submitClaim);
+$("claimCancel").addEventListener("click", resetClaimForm);
+$("annSubmit").addEventListener("click", submitAnn);
+$("annCancel").addEventListener("click", resetAnnForm);
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });
 $("prevMonth").addEventListener("click", () => { monthCursor.setMonth(monthCursor.getMonth() - 1); renderMonth(); });

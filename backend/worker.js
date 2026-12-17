@@ -97,8 +97,12 @@ async function state(db) {
      GROUP BY p.id ORDER BY p.sort, p.id`).all()).results;
   const txs = (await db.prepare(
     "SELECT id, person_id, date, amount, note FROM transactions ORDER BY date, id").all()).results;
+  const claims = (await db.prepare(
+    "SELECT id, person_id, date, detail, amount, proof_given, claimed FROM claims ORDER BY date DESC, id DESC").all()).results;
+  const announcements = (await db.prepare(
+    "SELECT id, title, body, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
-  return { people, transactions: txs, setup_required: setupRequired };
+  return { people, transactions: txs, claims, announcements, setup_required: setupRequired };
 }
 
 export default {
@@ -217,6 +221,63 @@ export default {
       }
       if (txMatch && req.method === "DELETE") {
         await db.prepare("DELETE FROM transactions WHERE id=?").bind(Number(txMatch[1])).run();
+        return json({ ok: true });
+      }
+
+      // Petty-cash claims （零用金請領）: per person, proof + claimed checkboxes.
+      if (path === "/api/claims" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const personId = Number(body.person_id);
+        const amount = Number(body.amount);
+        const detail = cleanText(body.detail, 120);
+        if (!Number.isInteger(personId) || !validDate(body.date) ||
+            !Number.isInteger(amount) || amount <= 0 || amount > 1000000 || !detail)
+          return err("日期、明細或金額不正確");
+        const person = await db.prepare("SELECT id FROM people WHERE id=?").bind(personId).first();
+        if (!person) return err("找不到這個人", 404);
+        const r = await db.prepare(
+          "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed) VALUES(?,?,?,?,?,?)")
+          .bind(personId, body.date, detail, amount, body.proof_given ? 1 : 0, body.claimed ? 1 : 0).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const claimMatch = path.match(/^\/api\/claims\/(\d+)$/);
+      if (claimMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const amount = Number(body.amount);
+        const detail = cleanText(body.detail, 120);
+        if (!validDate(body.date) || !Number.isInteger(amount) || amount <= 0 || amount > 1000000 || !detail)
+          return err("日期、明細或金額不正確");
+        await db.prepare(
+          "UPDATE claims SET date=?, detail=?, amount=?, proof_given=?, claimed=?, updated_at=datetime('now') WHERE id=?")
+          .bind(body.date, detail, amount, body.proof_given ? 1 : 0, body.claimed ? 1 : 0,
+                Number(claimMatch[1])).run();
+        return json({ ok: true });
+      }
+      if (claimMatch && req.method === "DELETE") {
+        await db.prepare("DELETE FROM claims WHERE id=?").bind(Number(claimMatch[1])).run();
+        return json({ ok: true });
+      }
+
+      // Bulletin board （布告欄）.
+      if (path === "/api/announcements" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        if (!title) return err("請輸入公告標題");
+        const r = await db.prepare("INSERT INTO announcements(title,body) VALUES(?,?)")
+          .bind(title, cleanText(body.body, 2000)).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const annMatch = path.match(/^\/api\/announcements\/(\d+)$/);
+      if (annMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        if (!title) return err("請輸入公告標題");
+        await db.prepare("UPDATE announcements SET title=?, body=?, updated_at=datetime('now') WHERE id=?")
+          .bind(title, cleanText(body.body, 2000), Number(annMatch[1])).run();
+        return json({ ok: true });
+      }
+      if (annMatch && req.method === "DELETE") {
+        await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
         return json({ ok: true });
       }
 
