@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=20">
+<link rel="stylesheet" href="style.css?v=21">
 </head>
 <body>
 <header class="topbar">
@@ -120,6 +120,11 @@
     <p class="hint claims-hint">零用金請領：點一個人看他的明細、證明與請款狀態。</p>
     <div id="claimsPeople" class="people-list"></div>
     <p id="claimsStatus" class="status"></p>
+    <div id="auditPanel" class="panel hidden">
+      <h2>操作紀錄（管理員）</h2>
+      <p class="hint">零用金請領的新增、修改、刪除與勾選紀錄，只有管理員看得到。</p>
+      <div id="auditList"></div>
+    </div>
   </section>
 
   <section id="view-board" class="view">
@@ -323,6 +328,6 @@
   </div>
 </div>
 
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

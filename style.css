@@ -221,3 +221,8 @@ body.locked #loginClose { display: none; }
   .contact-table .row-actions { flex-wrap: wrap; gap: 4px; }
   .contact-table .row-actions button { padding: 4px 6px; font-size: 12px; }
 }
+
+.audit-row { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.55; }
+.audit-row:last-child { border-bottom: none; }
+.audit-row .a-time { color: var(--muted); font-size: 12.5px; }
+.audit-row .a-action { font-weight: 800; }

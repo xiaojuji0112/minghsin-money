@@ -95,6 +95,13 @@ function cleanText(s, max) {
   return String(s ?? "").trim().slice(0, max);
 }
 
+async function audit(db, actor, action, target, detail) {
+  try {
+    await db.prepare("INSERT INTO audit_log(actor,action,target,detail) VALUES(?,?,?,?)")
+      .bind(actor, action, target, detail).run();
+  } catch (e) { /* audit must never break the main action */ }
+}
+
 async function state(db, me = null) {
   const people = (await db.prepare(
     `SELECT p.id, p.name, p.sort, p.active,
@@ -112,7 +119,9 @@ async function state(db, me = null) {
   const contacts = me ? (await db.prepare(
     "SELECT id, name, phone, title, note, category, person, landline FROM contacts ORDER BY category, sort, id").all()).results : [];
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
-  return { people, transactions: txs, claims, announcements, contacts, setup_required: setupRequired, me };
+  const auditLog = me && me.role === "admin" ? (await db.prepare(
+    "SELECT id, actor, action, target, detail, created_at FROM audit_log ORDER BY id DESC LIMIT 200").all()).results : [];
+  return { people, transactions: txs, claims, announcements, contacts, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -312,7 +321,7 @@ export default {
         const amount = Number(body.amount);
         if (!Number.isInteger(personId) || !validDate(body.date) || !validAmount(amount))
           return err("日期或金額不正確");
-        const person = await db.prepare("SELECT id FROM people WHERE id=?").bind(personId).first();
+        const person = await db.prepare("SELECT id, name FROM people WHERE id=?").bind(personId).first();
         if (!person) return err("找不到這個人", 404);
         const r = await db.prepare("INSERT INTO transactions(person_id,date,amount,note) VALUES(?,?,?,?)")
           .bind(personId, body.date, amount, cleanText(body.note, 60)).run();
@@ -344,12 +353,16 @@ export default {
         if (!Number.isInteger(personId) || !validDate(body.date) ||
             !Number.isInteger(amount) || amount <= 0 || amount > 1000000 || !detail)
           return err("日期、明細或金額不正確");
-        const person = await db.prepare("SELECT id FROM people WHERE id=?").bind(personId).first();
+        const person = await db.prepare("SELECT id, name FROM people WHERE id=?").bind(personId).first();
         if (!person) return err("找不到這個人", 404);
         const r = await db.prepare(
           "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed,created_by) VALUES(?,?,?,?,?,?,?)")
           .bind(personId, body.date, detail, amount, body.proof_given ? 1 : 0,
                 isAdminUser && body.claimed ? 1 : 0, me.username).run();
+        await audit(db, me.username, "新增請領", person.name,
+          `${body.date} ${detail} $${amount}` +
+          (body.proof_given ? "（證明已給）" : "") +
+          (isAdminUser && body.claimed ? "（已請款）" : ""));
         return json({ ok: true, id: r.meta.last_row_id });
       }
       const claimMatch = path.match(/^\/api\/claims\/(\d+)$/);
@@ -376,14 +389,33 @@ export default {
           .bind(body.date, detail, amount, body.proof_given ? 1 : 0,
                 isAdminUser ? (body.claimed ? 1 : 0) : existing.claimed,
                 Number(claimMatch[1])).run();
+        {
+          const owner = await db.prepare("SELECT name FROM people WHERE id=?")
+            .bind(existing.person_id).first();
+          const changes = [];
+          if (body.date !== existing.date) changes.push(`日期 ${existing.date}→${body.date}`);
+          if (detail !== existing.detail) changes.push(`明細 ${existing.detail}→${detail}`);
+          if (amount !== existing.amount) changes.push(`金額 $${existing.amount}→$${amount}`);
+          if (!!body.proof_given !== !!existing.proof_given)
+            changes.push(body.proof_given ? "勾選證明已給" : "取消證明已給");
+          const newClaimed = isAdminUser ? !!body.claimed : !!existing.claimed;
+          if (newClaimed !== !!existing.claimed)
+            changes.push(newClaimed ? "勾選已請款" : "取消已請款");
+          await audit(db, me.username, "修改請領", owner ? owner.name : "",
+            changes.length ? changes.join("；") : `${body.date} ${detail} $${amount}`);
+        }
         return json({ ok: true });
       }
       if (claimMatch && req.method === "DELETE") {
-        const existing = await db.prepare("SELECT created_by FROM claims WHERE id=?")
+        const existing = await db.prepare("SELECT * FROM claims WHERE id=?")
           .bind(Number(claimMatch[1])).first();
         if (!existing) return err("找不到這筆請領", 404);
         if (!isAdminUser && existing.created_by !== me.username) return adminOnly();
         await db.prepare("DELETE FROM claims WHERE id=?").bind(Number(claimMatch[1])).run();
+        const owner = await db.prepare("SELECT name FROM people WHERE id=?")
+          .bind(existing.person_id).first();
+        await audit(db, me.username, "刪除請領", owner ? owner.name : "",
+          `${existing.date} ${existing.detail} $${existing.amount}`);
         return json({ ok: true });
       }
 

@@ -4,7 +4,7 @@ const fmt = (n) => (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("zh-TW");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let state = { people: [], transactions: [], claims: [], announcements: [], contacts: [], setup_required: false };
+let state = { people: [], transactions: [], claims: [], announcements: [], contacts: [], audit_log: [], setup_required: false };
 let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
@@ -435,6 +435,17 @@ function renderClaims() {
   }).join("");
   document.querySelectorAll("[data-claim-person]").forEach((el) =>
     el.addEventListener("click", () => openClaims(Number(el.dataset.claimPerson))));
+  $("auditPanel").classList.toggle("hidden", !isAdmin());
+  if (isAdmin()) {
+    const logs = state.audit_log || [];
+    $("auditList").innerHTML = logs.length ? logs.map((l) => `
+      <div class="audit-row">
+        <span class="a-time">${esc(String(l.created_at || "").replace("T", " ").slice(0, 16))}</span>
+        <span class="a-action">${esc(l.actor)} ${esc(l.action)}</span>
+        ${l.target ? `（${esc(l.target)}）` : ""}<br>${esc(l.detail)}
+      </div>`).join("")
+      : `<div class="empty">還沒有操作紀錄</div>`;
+  }
 }
 
 function resetClaimForm() {
