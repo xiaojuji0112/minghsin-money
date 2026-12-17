@@ -307,11 +307,22 @@ export default {
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
         if (!name || /[<>&"']/.test(name)) return err("名稱不正確");
+        const old = await db.prepare("SELECT name FROM people WHERE id=?")
+          .bind(Number(personMatch[1])).first();
+        if (!old) return err("找不到這個人", 404);
         try {
           await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
             .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
-          return json({ ok: true });
         } catch { return err("已有同名人員", 409); }
+        if (old.name !== name) {
+          // Keep account, sessions, claim author and office contact in sync.
+          await db.prepare("UPDATE accounts SET username=? WHERE username=?").bind(name, old.name).run();
+          await db.prepare("UPDATE sessions SET username=? WHERE username=?").bind(name, old.name).run();
+          await db.prepare("UPDATE claims SET created_by=? WHERE created_by=?").bind(name, old.name).run();
+          await db.prepare("UPDATE contacts SET name=? WHERE category='office' AND name=?").bind(name, old.name).run();
+          await audit(db, me.username, "修改人員名字", old.name, `${old.name}→${name}`);
+        }
+        return json({ ok: true });
       }
 
       if (path === "/api/transactions" && req.method === "POST") {

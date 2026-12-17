@@ -305,6 +305,7 @@ function renderAdmin() {
   $("adminBtn").classList.toggle("on", !!user);
   $("adminGate").classList.toggle("hidden", isAdmin());
   $("adminPanel").classList.toggle("hidden", !isAdmin());
+  if (isAdmin()) renderPeopleAdmin();
   const setup = state.setup_required;
   $("loginTitle").textContent = setup ? "首次設定管理員密碼" : "登入";
   $("loginSubtitle").textContent = setup
@@ -789,6 +790,28 @@ function exportMonthCsv() {
   a.download = `餐費月表-${y}-${String(m + 1).padStart(2, "0")}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
+}
+
+function renderPeopleAdmin() {
+  const list = state.people.filter((p) => p.active);
+  $("peopleAdminList").innerHTML = list.map((p) => `
+    <div class="field-row" style="margin-bottom:8px">
+      <input class="grow text-input" type="text" maxlength="30" value="${esc(p.name)}"
+        data-person-name="${p.id}">
+      <button class="chip-btn" type="button" data-person-rename="${p.id}">改名</button>
+    </div>`).join("");
+  document.querySelectorAll("[data-person-rename]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      const id = Number(el.dataset.personRename);
+      const input = document.querySelector(`[data-person-name="${id}"]`);
+      const name = input.value.trim();
+      if (!name) { setStatus("personStatus", "名字不能空白", "error"); return; }
+      try {
+        await api("/api/people/" + id, { method: "PUT", body: JSON.stringify({ name }) });
+        await loadState();
+        setStatus("personStatus", "已改名為 " + name + "（帳號與通訊錄同步）", "ok");
+      } catch (e) { setStatus("personStatus", e.message, "error"); }
+    }));
 }
 
 function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }
