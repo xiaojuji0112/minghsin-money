@@ -228,3 +228,7 @@ body.locked #loginClose { display: none; }
 .audit-row:last-child { border-bottom: none; }
 .audit-row .a-time { color: var(--muted); font-size: 12.5px; }
 .audit-row .a-action { font-weight: 800; }
+
+.person-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.avatar-img { border-radius: 50%; object-fit: cover; flex: none; border: 2px solid #bbf7d0; }
+.avatar-initial { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }

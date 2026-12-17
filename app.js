@@ -54,6 +54,13 @@ function setStatus(id, msg, kind = "") {
 }
 
 /* ---------- home ---------- */
+const AVATAR_COLORS = ["#dc2626","#ea580c","#ca8a04","#16a34a","#0891b2","#2563eb","#7c3aed","#db2777","#0d9488","#b45309","#4d7c0f","#be123c","#1d4ed8","#9333ea"];
+function avatarHtml(p, size) {
+  if (p.avatar) return `<img class="avatar-img" src="${p.avatar}" alt="" style="width:${size}px;height:${size}px">`;
+  const color = AVATAR_COLORS[p.id % AVATAR_COLORS.length];
+  const ch = esc(p.name.slice(-1));
+  return `<span class="avatar-img avatar-initial" style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size*0.45)}px">${ch}</span>`;
+}
 function renderHome() {
   const people = state.people.filter((p) => p.active);
   const total = people.reduce((s, p) => s + p.balance, 0);
@@ -74,9 +81,12 @@ function renderHome() {
   $("peopleList").innerHTML = list.length ? list.map((p) => `
     <button type="button" class="person-card ${p.balance < 0 ? "negative" : p.balance < 200 ? "low" : ""}"
       data-person="${p.id}">
-      <div class="name">${esc(p.name)}</div>
-      <div class="balance">$${fmt(p.balance)}</div>
-      <div class="meta">${p.balance < 0 ? "需要補錢" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
+      <div class="card-main">
+        <div class="name">${esc(p.name)}</div>
+        <div class="balance">$${fmt(p.balance)}</div>
+        <div class="meta">${p.balance < 0 ? "需要補錢" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
+      </div>
+      ${p.balance < 0 ? avatarHtml(p, 54) : ""}
     </button>`).join("")
     : `<div class="empty">找不到這個人</div>`;
   document.querySelectorAll("[data-person]").forEach((el) =>
@@ -795,11 +805,17 @@ function exportMonthCsv() {
 function renderPeopleAdmin() {
   const list = state.people.filter((p) => p.active);
   $("peopleAdminList").innerHTML = list.map((p) => `
-    <div class="field-row" style="margin-bottom:8px">
+    <div class="field-row" style="margin-bottom:8px;align-items:center">
+      ${avatarHtml(p, 38)}
       <input class="grow text-input" type="text" maxlength="30" value="${esc(p.name)}"
         data-person-name="${p.id}">
       <button class="chip-btn" type="button" data-person-rename="${p.id}">改名</button>
+      <label class="chip-btn" style="cursor:pointer">頭像
+        <input type="file" accept="image/*" class="hidden" data-person-avatar="${p.id}">
+      </label>
     </div>`).join("");
+  document.querySelectorAll("[data-person-avatar]").forEach((el) =>
+    el.addEventListener("change", () => uploadAvatar(Number(el.dataset.personAvatar), el.files[0])));
   document.querySelectorAll("[data-person-rename]").forEach((el) =>
     el.addEventListener("click", async () => {
       const id = Number(el.dataset.personRename);
@@ -812,6 +828,27 @@ function renderPeopleAdmin() {
         setStatus("personStatus", "已改名為 " + name + "（帳號與通訊錄同步）", "ok");
       } catch (e) { setStatus("personStatus", e.message, "error"); }
     }));
+}
+
+async function uploadAvatar(id, file) {
+  if (!file) return;
+  const p = state.people.find((x) => x.id === id);
+  try {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const size = 160, canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const side = Math.min(img.width, img.height);
+    canvas.getContext("2d").drawImage(img,
+      (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    URL.revokeObjectURL(url);
+    const avatar = canvas.toDataURL("image/jpeg", 0.82);
+    await api("/api/people/" + id, { method: "PUT",
+      body: JSON.stringify({ name: p.name, avatar }) });
+    await loadState();
+    setStatus("personStatus", "已更新 " + p.name + " 的頭像", "ok");
+  } catch (e) { setStatus("personStatus", "頭像上傳失敗：" + e.message, "error"); }
 }
 
 function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }

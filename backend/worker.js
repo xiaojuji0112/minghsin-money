@@ -104,7 +104,7 @@ async function audit(db, actor, action, target, detail) {
 
 async function state(db, me = null) {
   const people = (await db.prepare(
-    `SELECT p.id, p.name, p.sort, p.active,
+    `SELECT p.id, p.name, p.sort, p.active, p.avatar,
             COALESCE(SUM(t.amount),0) AS balance,
             COUNT(t.id) AS tx_count
      FROM people p LEFT JOIN transactions t ON t.person_id=p.id
@@ -310,9 +310,17 @@ export default {
         const old = await db.prepare("SELECT name FROM people WHERE id=?")
           .bind(Number(personMatch[1])).first();
         if (!old) return err("找不到這個人", 404);
+        const avatar = typeof body.avatar === "string" ? body.avatar : null;
+        if (avatar !== null && avatar !== "" &&
+            (!avatar.startsWith("data:image/") || avatar.length > 300000))
+          return err("頭像圖片太大或格式不正確");
         try {
-          await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
-            .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
+          if (avatar !== null)
+            await db.prepare("UPDATE people SET name=?, active=?, avatar=? WHERE id=?")
+              .bind(name, body.active === false ? 0 : 1, avatar, Number(personMatch[1])).run();
+          else
+            await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
+              .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
         } catch { return err("已有同名人員", 409); }
         if (old.name !== name) {
           // Keep account, sessions, claim author and office contact in sync.

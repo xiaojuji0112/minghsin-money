@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS people (
   name TEXT NOT NULL UNIQUE,
   sort INTEGER NOT NULL DEFAULT 0,
   active INTEGER NOT NULL DEFAULT 1,
+  avatar TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS transactions (
