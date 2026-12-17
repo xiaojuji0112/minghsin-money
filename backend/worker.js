@@ -110,7 +110,7 @@ async function state(db, me = null) {
     "SELECT id, title, body, author, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
   // Contacts contain phone numbers: only logged-in users receive them.
   const contacts = me ? (await db.prepare(
-    "SELECT id, name, phone, title, note FROM contacts ORDER BY sort, id").all()).results : [];
+    "SELECT id, name, phone, title, note, category, person, landline FROM contacts ORDER BY category, sort, id").all()).results : [];
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
   return { people, transactions: txs, claims, announcements, contacts, setup_required: setupRequired, me };
 }
@@ -284,7 +284,7 @@ export default {
         if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
-        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        if (!name || /[<>&"']/.test(name)) return err("名稱不正確");
         const row = await db.prepare("SELECT COALESCE(MAX(sort),0)+1 AS s FROM people").first();
         try {
           const r = await db.prepare("INSERT INTO people(name,sort) VALUES(?,?)").bind(name, row.s).run();
@@ -297,7 +297,7 @@ export default {
         if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
-        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        if (!name || /[<>&"']/.test(name)) return err("名稱不正確");
         try {
           await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
             .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
@@ -421,12 +421,15 @@ export default {
         if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
-        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
-        const row = await db.prepare("SELECT COALESCE(MAX(sort),0)+1 AS s FROM contacts").first();
+        if (!name || /[<>&"']/.test(name)) return err("名稱不正確");
+        const category = body.category === "vendor" ? "vendor" : "office";
+        const row = await db.prepare(
+          "SELECT COALESCE(MAX(sort),0)+1 AS s FROM contacts WHERE category=?").bind(category).first();
         const r = await db.prepare(
-          "INSERT INTO contacts(name,phone,title,note,sort) VALUES(?,?,?,?,?)")
-          .bind(name, cleanText(body.phone, 30), cleanText(body.title, 40),
-                cleanText(body.note, 120), row.s).run();
+          "INSERT INTO contacts(name,phone,title,note,sort,category,person,landline) VALUES(?,?,?,?,?,?,?,?)")
+          .bind(name, cleanText(body.phone, 60), cleanText(body.title, 80),
+                cleanText(body.note, 200), row.s, category,
+                cleanText(body.person, 60), cleanText(body.landline, 80)).run();
         return json({ ok: true, id: r.meta.last_row_id });
       }
       const contactMatch = path.match(/^\/api\/contacts\/(\d+)$/);
@@ -434,11 +437,12 @@ export default {
         if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
-        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        if (!name || /[<>&"']/.test(name)) return err("名稱不正確");
         await db.prepare(
-          "UPDATE contacts SET name=?, phone=?, title=?, note=?, updated_at=datetime('now') WHERE id=?")
-          .bind(name, cleanText(body.phone, 30), cleanText(body.title, 40),
-                cleanText(body.note, 120), Number(contactMatch[1])).run();
+          "UPDATE contacts SET name=?, phone=?, title=?, note=?, person=?, landline=?, updated_at=datetime('now') WHERE id=?")
+          .bind(name, cleanText(body.phone, 60), cleanText(body.title, 80),
+                cleanText(body.note, 200), cleanText(body.person, 60),
+                cleanText(body.landline, 80), Number(contactMatch[1])).run();
         return json({ ok: true });
       }
       if (contactMatch && req.method === "DELETE") {

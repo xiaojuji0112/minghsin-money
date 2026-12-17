@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 </head>
 <body>
 <header class="topbar">
@@ -144,8 +144,12 @@
       <p class="hint">請先登入。</p>
     </div>
     <div id="contactsMain" class="hidden">
+      <div class="segmented" role="group" aria-label="通訊錄分類">
+        <button type="button" class="seg active" data-contact-cat="office">工務所</button>
+        <button type="button" class="seg" data-contact-cat="vendor">廠商</button>
+      </div>
       <div class="toolbar">
-        <input id="contactSearch" type="search" placeholder="搜尋姓名或電話" autocomplete="off">
+        <input id="contactSearch" type="search" placeholder="搜尋名稱、聯絡人或電話" autocomplete="off">
       </div>
       <div id="contactForm" class="panel hidden">
         <h2 id="contactFormTitle">新增聯絡人</h2>
@@ -157,9 +161,17 @@
             <input id="contactTitle" type="text" maxlength="40" placeholder="例如 主任">
           </label>
         </div>
-        <label class="field">電話
-          <input id="contactPhone" type="tel" maxlength="30" placeholder="例如 0912-345-678">
+        <label class="field" id="contactPersonRow">聯絡人
+          <input id="contactPerson" type="text" maxlength="60" placeholder="聯絡人姓名">
         </label>
+        <div class="field-row">
+          <label class="field grow">手機
+            <input id="contactPhone" type="tel" maxlength="60" placeholder="例如 0912-345-678">
+          </label>
+          <label class="field grow" id="contactLandlineRow">市話
+            <input id="contactLandline" type="tel" maxlength="80" placeholder="例如 04-12345678">
+          </label>
+        </div>
         <label class="field">備註
           <input id="contactNote" type="text" maxlength="120" placeholder="備註（可空）">
         </label>
@@ -311,6 +323,6 @@
   </div>
 </div>
 
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

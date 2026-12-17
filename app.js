@@ -622,6 +622,7 @@ async function deleteAnn(id) {
 
 /* ---------- contacts （通訊錄，登入後才看得到） ---------- */
 let editingContactId = null;
+let contactCat = "office";
 
 function resetContactForm() {
   editingContactId = null;
@@ -630,6 +631,7 @@ function resetContactForm() {
   $("contactCancel").classList.add("hidden");
   $("contactName").value = ""; $("contactTitle").value = "";
   $("contactPhone").value = ""; $("contactNote").value = "";
+  $("contactPerson").value = ""; $("contactLandline").value = "";
   setStatus("contactStatus", "");
 }
 
@@ -639,23 +641,36 @@ function renderContacts() {
   $("contactsMain").classList.toggle("hidden", !loggedIn);
   $("contactForm").classList.toggle("hidden", !isAdmin());
   if (!loggedIn) return;
+  const vendor = contactCat === "vendor";
+  document.querySelectorAll("[data-contact-cat]").forEach((b) =>
+    b.classList.toggle("active", b.dataset.contactCat === contactCat));
+  $("contactPersonRow").classList.toggle("hidden", !vendor);
+  $("contactLandlineRow").classList.toggle("hidden", !vendor);
   const q = $("contactSearch").value.trim();
-  const list = (state.contacts || []).filter(
-    (c) => !q || c.name.includes(q) || (c.phone || "").includes(q));
-  $("contactTable").innerHTML =
-    "<tr><th>姓名</th><th>職稱</th><th>電話</th><th>備註</th>" +
-    (isAdmin() ? "<th>操作</th>" : "") + "</tr>" +
+  const list = (state.contacts || []).filter((c) =>
+    (c.category || "office") === contactCat &&
+    (!q || [c.name, c.title, c.person, c.phone, c.landline]
+      .some((v) => (v || "").includes(q))));
+  const tel = (v) => v
+    ? `<a class="phone" href="tel:${esc(v.replace(/[^0-9+]/g, ""))}">${esc(v)}</a>` : "—";
+  const head = vendor
+    ? "<tr><th>廠商</th><th>工程項目</th><th>聯絡人</th><th>手機</th><th>市話</th><th>備註</th>"
+    : "<tr><th>姓名</th><th>職稱</th><th>電話</th><th>備註</th>";
+  const cols = (vendor ? 6 : 4) + (isAdmin() ? 1 : 0);
+  $("contactTable").innerHTML = head + (isAdmin() ? "<th>操作</th>" : "") + "</tr>" +
     (list.length ? list.map((c) => `
     <tr>
       <td class="c-name">${esc(c.name)}</td>
       <td>${esc(c.title || "—")}</td>
-      <td>${c.phone ? `<a class="phone" href="tel:${esc(c.phone.replace(/[^0-9+]/g, ""))}">${esc(c.phone)}</a>` : "—"}</td>
+      ${vendor ? `<td>${esc(c.person || "—")}</td>` : ""}
+      <td>${tel(c.phone)}</td>
+      ${vendor ? `<td>${tel(c.landline)}</td>` : ""}
       <td class="c-note">${esc(c.note || "—")}</td>
       ${isAdmin() ? `<td><div class="row-actions">
         <button type="button" data-contact-edit="${c.id}">修改</button>
         <button type="button" class="del" data-contact-del="${c.id}">刪除</button></div></td>` : ""}
     </tr>`).join("")
-    : `<tr><td colspan="${isAdmin() ? 5 : 4}" class="c-empty">找不到聯絡人</td></tr>`);
+    : `<tr><td colspan="${cols}" class="c-empty">找不到聯絡人</td></tr>`);
   document.querySelectorAll("[data-contact-edit]").forEach((el) =>
     el.addEventListener("click", () => editContact(Number(el.dataset.contactEdit))));
   document.querySelectorAll("[data-contact-del]").forEach((el) =>
@@ -673,6 +688,8 @@ function editContact(id) {
   $("contactTitle").value = c.title || "";
   $("contactPhone").value = c.phone || "";
   $("contactNote").value = c.note || "";
+  $("contactPerson").value = c.person || "";
+  $("contactLandline").value = c.landline || "";
   setStatus("contactStatus", "");
   $("contactForm").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -683,6 +700,9 @@ async function submitContact() {
   const body = {
     name, title: $("contactTitle").value.trim(),
     phone: $("contactPhone").value.trim(), note: $("contactNote").value.trim(),
+    person: $("contactPerson").value.trim(),
+    landline: $("contactLandline").value.trim(),
+    category: contactCat,
   };
   $("contactSubmit").disabled = true;
   try {
@@ -812,6 +832,8 @@ $("claimSubmit").addEventListener("click", submitClaim);
 $("claimCancel").addEventListener("click", resetClaimForm);
 $("annSubmit").addEventListener("click", submitAnn);
 $("contactSearch").addEventListener("input", renderContacts);
+document.querySelectorAll("[data-contact-cat]").forEach((b) =>
+  b.addEventListener("click", () => { contactCat = b.dataset.contactCat; resetContactForm(); renderContacts(); }));
 $("contactSubmit").addEventListener("click", submitContact);
 $("contactCancel").addEventListener("click", resetContactForm);
 $("myChangePwBtn").addEventListener("click", changeMyPassword);
