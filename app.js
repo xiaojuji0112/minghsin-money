@@ -4,7 +4,7 @@ const fmt = (n) => (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("zh-TW");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let state = { people: [], transactions: [], claims: [], announcements: [], setup_required: false };
+let state = { people: [], transactions: [], claims: [], announcements: [], contacts: [], setup_required: false };
 let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
@@ -597,7 +597,92 @@ async function deleteAnn(id) {
   } catch (e) { alert(e.message); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); }
+/* ---------- contacts （通訊錄，登入後才看得到） ---------- */
+let editingContactId = null;
+
+function resetContactForm() {
+  editingContactId = null;
+  $("contactFormTitle").textContent = "新增聯絡人";
+  $("contactSubmit").textContent = "新增聯絡人";
+  $("contactCancel").classList.add("hidden");
+  $("contactName").value = ""; $("contactTitle").value = "";
+  $("contactPhone").value = ""; $("contactNote").value = "";
+  setStatus("contactStatus", "");
+}
+
+function renderContacts() {
+  const loggedIn = !!me();
+  $("contactsGate").classList.toggle("hidden", loggedIn);
+  $("contactsMain").classList.toggle("hidden", !loggedIn);
+  $("contactForm").classList.toggle("hidden", !isAdmin());
+  if (!loggedIn) return;
+  const q = $("contactSearch").value.trim();
+  const list = (state.contacts || []).filter(
+    (c) => !q || c.name.includes(q) || (c.phone || "").includes(q));
+  $("contactList").innerHTML = list.length ? list.map((c) => `
+    <div class="contact-card">
+      <div class="name">${esc(c.name)}</div>
+      ${c.title ? `<div class="title">${esc(c.title)}</div>` : ""}
+      ${c.phone ? `<a class="phone" href="tel:${esc(c.phone.replace(/[^0-9+]/g, ""))}">${esc(c.phone)}</a>`
+                : `<span class="phone empty">尚未填電話</span>`}
+      ${c.note ? `<div class="note">${esc(c.note)}</div>` : ""}
+      ${isAdmin() ? `<div class="row-actions">
+        <button type="button" data-contact-edit="${c.id}">修改</button>
+        <button type="button" class="del" data-contact-del="${c.id}">刪除</button></div>` : ""}
+    </div>`).join("")
+    : `<div class="empty">找不到聯絡人</div>`;
+  document.querySelectorAll("[data-contact-edit]").forEach((el) =>
+    el.addEventListener("click", () => editContact(Number(el.dataset.contactEdit))));
+  document.querySelectorAll("[data-contact-del]").forEach((el) =>
+    el.addEventListener("click", () => deleteContact(Number(el.dataset.contactDel))));
+}
+
+function editContact(id) {
+  const c = (state.contacts || []).find((x) => x.id === id);
+  if (!c) return;
+  editingContactId = id;
+  $("contactFormTitle").textContent = "修改聯絡人";
+  $("contactSubmit").textContent = "儲存修改";
+  $("contactCancel").classList.remove("hidden");
+  $("contactName").value = c.name;
+  $("contactTitle").value = c.title || "";
+  $("contactPhone").value = c.phone || "";
+  $("contactNote").value = c.note || "";
+  setStatus("contactStatus", "");
+  $("contactForm").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function submitContact() {
+  const name = $("contactName").value.trim();
+  if (!name) { setStatus("contactStatus", "請輸入姓名", "error"); return; }
+  const body = {
+    name, title: $("contactTitle").value.trim(),
+    phone: $("contactPhone").value.trim(), note: $("contactNote").value.trim(),
+  };
+  $("contactSubmit").disabled = true;
+  try {
+    if (editingContactId)
+      await api("/api/contacts/" + editingContactId, { method: "PUT", body: JSON.stringify(body) });
+    else
+      await api("/api/contacts", { method: "POST", body: JSON.stringify(body) });
+    resetContactForm();
+    await loadState();
+    setStatus("contactStatus", "已儲存 " + name, "ok");
+  } catch (e) { setStatus("contactStatus", e.message, "error"); }
+  $("contactSubmit").disabled = false;
+}
+
+async function deleteContact(id) {
+  const c = (state.contacts || []).find((x) => x.id === id);
+  if (!c || !confirm(`確定刪除聯絡人 ${c.name}？`)) return;
+  try {
+    await api("/api/contacts/" + id, { method: "DELETE" });
+    if (editingContactId === id) resetContactForm();
+    await loadState();
+  } catch (e) { alert(e.message); }
+}
+
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "meal";
@@ -646,6 +731,9 @@ $("claimSheet").addEventListener("click", (e) => {
 $("claimSubmit").addEventListener("click", submitClaim);
 $("claimCancel").addEventListener("click", resetClaimForm);
 $("annSubmit").addEventListener("click", submitAnn);
+$("contactSearch").addEventListener("input", renderContacts);
+$("contactSubmit").addEventListener("click", submitContact);
+$("contactCancel").addEventListener("click", resetContactForm);
 $("annCancel").addEventListener("click", resetAnnForm);
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });

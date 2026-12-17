@@ -108,8 +108,11 @@ async function state(db, me = null) {
     "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by FROM claims ORDER BY date DESC, id DESC").all()).results;
   const announcements = (await db.prepare(
     "SELECT id, title, body, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
+  // Contacts contain phone numbers: only logged-in users receive them.
+  const contacts = me ? (await db.prepare(
+    "SELECT id, name, phone, title, note FROM contacts ORDER BY sort, id").all()).results : [];
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
-  return { people, transactions: txs, claims, announcements, setup_required: setupRequired, me };
+  return { people, transactions: txs, claims, announcements, contacts, setup_required: setupRequired, me };
 }
 
 export default {
@@ -402,6 +405,37 @@ export default {
       if (annMatch && req.method === "DELETE") {
         if (!isAdminUser) return adminOnly();
         await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
+        return json({ ok: true });
+      }
+
+      // Contacts （通訊錄）: admin edits; any logged-in user reads via /api/state.
+      if (path === "/api/contacts" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
+        const body = await req.json().catch(() => ({}));
+        const name = cleanText(body.name, 30);
+        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        const row = await db.prepare("SELECT COALESCE(MAX(sort),0)+1 AS s FROM contacts").first();
+        const r = await db.prepare(
+          "INSERT INTO contacts(name,phone,title,note,sort) VALUES(?,?,?,?,?)")
+          .bind(name, cleanText(body.phone, 30), cleanText(body.title, 40),
+                cleanText(body.note, 120), row.s).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const contactMatch = path.match(/^\/api\/contacts\/(\d+)$/);
+      if (contactMatch && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
+        const body = await req.json().catch(() => ({}));
+        const name = cleanText(body.name, 30);
+        if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
+        await db.prepare(
+          "UPDATE contacts SET name=?, phone=?, title=?, note=?, updated_at=datetime('now') WHERE id=?")
+          .bind(name, cleanText(body.phone, 30), cleanText(body.title, 40),
+                cleanText(body.note, 120), Number(contactMatch[1])).run();
+        return json({ ok: true });
+      }
+      if (contactMatch && req.method === "DELETE") {
+        if (!isAdminUser) return adminOnly();
+        await db.prepare("DELETE FROM contacts WHERE id=?").bind(Number(contactMatch[1])).run();
         return json({ ok: true });
       }
 

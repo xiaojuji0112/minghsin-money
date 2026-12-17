@@ -195,3 +195,10 @@ td.editable:active { background: #ffedd5; }
 .ann-card .ann-date { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
 .ann-card .ann-body { font-size: 15px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; }
 #annCancel, #claimCancel { margin-top: 10px; width: 100%; }
+.contact-card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; }
+.contact-card .name { font-size: 17px; font-weight: 800; }
+.contact-card .title { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.contact-card .phone { display: inline-block; margin-top: 8px; font-size: 17px; font-weight: 700; color: var(--green); text-decoration: none; }
+.contact-card .phone.empty { color: #c9c4b4; font-weight: 400; font-size: 14px; }
+.contact-card .note { font-size: 13px; color: var(--muted); margin-top: 5px; }
+#contactCancel { margin-top: 10px; width: 100%; }
