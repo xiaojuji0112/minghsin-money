@@ -212,3 +212,12 @@ body.locked #loginClose { display: none; }
 .low-alert { background: #fdf3e3; border: 1px solid #e8cf9f; color: #7a5a12; border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
 #exportBtn { margin-bottom: 8px; }
 #sheetLogoutBtn { margin-top: 12px; width: 100%; }
+.contacts-wrap { overflow-x: visible; }
+.contact-table { width: 100%; table-layout: fixed; font-size: 14px; }
+.contact-table th, .contact-table td { white-space: normal; word-break: break-word; padding: 8px 6px; }
+@media (max-width: 640px) {
+  .contact-table { font-size: 12.5px; }
+  .contact-table th, .contact-table td { padding: 7px 4px; }
+  .contact-table .row-actions { flex-wrap: wrap; gap: 4px; }
+  .contact-table .row-actions button { padding: 4px 6px; font-size: 12px; }
+}
