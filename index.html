@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header class="topbar">
@@ -75,30 +75,6 @@
     </div>
 
     <div id="adminPanel" class="hidden">
-      <div class="panel">
-        <h2>快速記帳</h2>
-        <label class="field">人員
-          <select id="txPerson"></select>
-        </label>
-        <div class="segmented" role="group" aria-label="記帳類型">
-          <button id="typeDeduct" type="button" class="seg active">扣餐費</button>
-          <button id="typeTopup" type="button" class="seg">儲值</button>
-        </div>
-        <div class="field-row">
-          <label class="field grow">金額
-            <input id="txAmount" type="number" inputmode="numeric" min="1" placeholder="例如 150">
-          </label>
-          <label class="field grow">日期
-            <input id="txDate" type="date">
-          </label>
-        </div>
-        <label class="field">備註（可空）
-          <input id="txNote" type="text" maxlength="60" placeholder="例如 午餐">
-        </label>
-        <button id="txSubmit" class="primary-btn" type="button">確認扣款</button>
-        <p id="txStatus" class="status"></p>
-      </div>
-
       <div class="panel">
         <h2>新增人員</h2>
         <div class="field-row">
@@ -253,6 +229,6 @@
   </div>
 </div>
 
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

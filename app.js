@@ -6,7 +6,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
 
 let state = { people: [], transactions: [], claims: [], announcements: [], setup_required: false };
 let sortByBalance = true;
-let txType = "deduct"; // deduct | topup
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
 
@@ -286,8 +285,7 @@ function renderAdmin() {
   $("setupCodeRow").classList.toggle("hidden", !setup);
   $("confirmRow").classList.toggle("hidden", !setup);
   $("loginBtn").textContent = setup ? "設定密碼並登入" : "登入";
-  $("txPerson").innerHTML = state.people.filter((p) => p.active)
-    .map((p) => `<option value="${p.id}">${esc(p.name)}（$${fmt(p.balance)}）</option>`).join("");
+
 }
 
 async function handleLogin() {
@@ -308,39 +306,6 @@ async function handleLogin() {
     setStatus("gateStatus", "");
     await loadState();
   } catch (e) { setStatus("gateStatus", e.message, "error"); }
-}
-
-function setTxType(type) {
-  txType = type;
-  $("typeDeduct").classList.toggle("active", type === "deduct");
-  $("typeTopup").classList.toggle("active", type === "topup");
-  $("txSubmit").textContent = type === "deduct" ? "確認扣款" : "確認儲值";
-}
-
-async function submitTx() {
-  const amount = Number($("txAmount").value);
-  if (!Number.isInteger(amount) || amount <= 0) {
-    setStatus("txStatus", "請輸入正確金額", "error"); return;
-  }
-  const personId = Number($("txPerson").value);
-  const person = state.people.find((p) => p.id === personId);
-  const signed = txType === "deduct" ? -amount : amount;
-  $("txSubmit").disabled = true;
-  try {
-    await api("/api/transactions", {
-      method: "POST",
-      body: JSON.stringify({
-        person_id: personId, date: $("txDate").value, amount: signed,
-        note: $("txNote").value.trim(),
-      }),
-    });
-    $("txAmount").value = ""; $("txNote").value = "";
-    await loadState();
-    const updated = state.people.find((p) => p.id === personId);
-    setStatus("txStatus",
-      `已${txType === "deduct" ? "扣款" : "儲值"} $${fmt(amount)}，${person.name} 餘額 $${fmt(updated.balance)}`, "ok");
-  } catch (e) { setStatus("txStatus", e.message, "error"); }
-  $("txSubmit").disabled = false;
 }
 
 /* ---------- petty-cash claims （零用金請領） ---------- */
@@ -610,9 +575,6 @@ $("detailSheet").addEventListener("click", (e) => {
 });
 $("loginBtn").addEventListener("click", handleLogin);
 $("adminPassword").addEventListener("keydown", (e) => { if (e.key === "Enter") handleLogin(); });
-$("typeDeduct").addEventListener("click", () => setTxType("deduct"));
-$("typeTopup").addEventListener("click", () => setTxType("topup"));
-$("txSubmit").addEventListener("click", submitTx);
 $("addPersonBtn").addEventListener("click", async () => {
   const name = $("newPersonName").value.trim();
   if (!name) { setStatus("personStatus", "請輸入姓名", "error"); return; }
@@ -640,5 +602,4 @@ $("logoutBtn").addEventListener("click", async () => {
   renderAll();
 });
 
-$("txDate").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
 loadState().catch((e) => setStatus("homeStatus", "載入失敗：" + e.message, "error"));
