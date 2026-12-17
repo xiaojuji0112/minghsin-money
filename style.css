@@ -240,3 +240,19 @@ body.locked #loginClose { display: none; }
 #monthTable .weekday { font-size: 11px; font-weight: 400; opacity: .8; }
 
 .person-card.claim-card { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 0; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
+.cal-head { text-align: center; font-weight: 800; font-size: 13px; padding: 6px 0; color: var(--muted); }
+.cal-head.weekend { color: var(--red); }
+.cal-cell { background: var(--card); border: 1px solid var(--border); border-radius: 10px; min-height: 76px; padding: 5px; cursor: pointer; overflow: hidden; }
+.cal-cell.other { opacity: .38; }
+.cal-cell.today { border: 2px solid var(--orange); background: #fff7ed; }
+.cal-cell.selected { outline: 2px solid var(--green-2); }
+.cal-day { font-size: 14px; font-weight: 800; }
+.cal-day.weekend { color: var(--red); }
+.cal-event { font-size: 11px; line-height: 1.35; background: #dcfce7; color: #14532d; border-radius: 5px; padding: 1px 4px; margin-top: 3px; word-break: break-word; }
+@media (min-width: 1000px) { .cal-cell { min-height: 104px; } .cal-event { font-size: 12.5px; } }
+#calCancel { margin-top: 10px; width: 100%; }
+.cal-row { padding: 9px 0; border-bottom: 1px solid var(--border); font-size: 14px; line-height: 1.55; }
+.cal-row:last-child { border-bottom: none; }
+
+.cal-holiday { font-size: 11px; font-weight: 700; }

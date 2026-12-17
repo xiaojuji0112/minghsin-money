@@ -4,7 +4,7 @@ const fmt = (n) => (n < 0 ? "-" : "") + Math.abs(n).toLocaleString("zh-TW");
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
   ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let state = { people: [], transactions: [], claims: [], announcements: [], contacts: [], audit_log: [], setup_required: false };
+let state = { people: [], transactions: [], claims: [], announcements: [], contacts: [], events: [], audit_log: [], setup_required: false };
 let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
@@ -855,7 +855,115 @@ async function uploadAvatar(id, file) {
   } catch (e) { setStatus("personStatus", "頭像上傳失敗：" + e.message, "error"); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); showView(); }
+/* ---------- calendar （行事曆，桌曆式） ---------- */
+const HOLIDAYS = {
+  "2026-01-01":"元旦","2026-02-15":"小年夜","2026-02-16":"除夕","2026-02-17":"春節","2026-02-18":"春節","2026-02-19":"春節","2026-02-20":"補假","2026-02-27":"補假","2026-02-28":"和平紀念日","2026-04-03":"補假","2026-04-04":"兒童節","2026-04-05":"清明節","2026-04-06":"補假","2026-05-01":"勞動節","2026-06-19":"端午節","2026-09-25":"中秋節","2026-09-28":"教師節","2026-10-09":"補假","2026-10-10":"國慶日","2026-10-25":"光復節","2026-10-26":"補假","2026-12-25":"行憲紀念日",
+  "2027-01-01":"元旦","2027-02-04":"小年夜","2027-02-05":"除夕","2027-02-06":"春節","2027-02-07":"春節","2027-02-08":"春節","2027-02-09":"補假","2027-02-10":"補假","2027-02-28":"和平紀念日","2027-03-01":"補假","2027-04-04":"兒童節","2027-04-05":"清明節","2027-04-06":"補假","2027-04-30":"補假","2027-05-01":"勞動節","2027-06-09":"端午節","2027-09-15":"中秋節","2027-09-28":"教師節","2027-10-10":"國慶日","2027-10-11":"補假","2027-10-25":"光復節","2027-12-24":"補假","2027-12-25":"行憲紀念日","2027-12-31":"補假"
+};
+let calCursor = new Date(); calCursor.setDate(1);
+let calSelected = null, editingEventId = null;
+const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+
+function resetCalForm() {
+  editingEventId = null;
+  $("calFormTitle").textContent = "新增行程";
+  $("calSubmit").textContent = "新增行程";
+  $("calCancel").classList.add("hidden");
+  $("calTitle").value = ""; $("calNote").value = "";
+  setStatus("calStatus", "");
+}
+
+function renderCalendar() {
+  const y = calCursor.getFullYear(), m = calCursor.getMonth();
+  $("calLabel").textContent = `${y} 年 ${m + 1} 月`;
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  const today = isoDate(new Date());
+  if (!calSelected) calSelected = today;
+  const byDate = new Map();
+  for (const e of state.events || []) {
+    if (!byDate.has(e.date)) byDate.set(e.date, []);
+    byDate.get(e.date).push(e);
+  }
+  let html = ["日","一","二","三","四","五","六"].map((w, i) =>
+    `<div class="cal-head ${i === 0 || i === 6 ? "weekend" : ""}">${w}</div>`).join("");
+  for (let i = 0; i < 42; i++) {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    const iso = isoDate(d), wd = d.getDay();
+    const holiday = HOLIDAYS[iso];
+    const red = wd === 0 || wd === 6 || holiday;
+    const evs = byDate.get(iso) || [];
+    html += `<div class="cal-cell ${d.getMonth() !== m ? "other" : ""} ${iso === today ? "today" : ""} ${iso === calSelected ? "selected" : ""}" data-cal-date="${iso}">
+      <div class="cal-day ${red ? "weekend" : ""}">${d.getDate()}${holiday ? ` <span class="cal-holiday">${holiday}</span>` : ""}</div>
+      ${evs.map((e) => `<div class="cal-event">${esc(e.title)}</div>`).join("")}
+    </div>`;
+  }
+  $("calGrid").innerHTML = html;
+  document.querySelectorAll("[data-cal-date]").forEach((el) =>
+    el.addEventListener("click", () => {
+      calSelected = el.dataset.calDate;
+      $("calDate").value = calSelected;
+      renderCalendar();
+    }));
+  if (!$("calDate").value) $("calDate").value = calSelected;
+  const dayEvents = byDate.get(calSelected) || [];
+  $("calDayList").innerHTML =
+    `<h2 style="margin-top:14px">${calSelected} 的行程</h2>` +
+    (dayEvents.length ? dayEvents.map((e) => `
+      <div class="cal-row"><b>${esc(e.title)}</b>${e.note ? `<br>${esc(e.note)}` : ""}
+        <br><span class="a-time">${esc(e.author || "")}</span>
+        <div class="row-actions">
+          <button type="button" data-event-edit="${e.id}">修改</button>
+          <button type="button" class="del" data-event-del="${e.id}">刪除</button>
+        </div></div>`).join("")
+      : `<div class="empty">這天還沒有行程</div>`);
+  document.querySelectorAll("[data-event-edit]").forEach((el) =>
+    el.addEventListener("click", () => editEvent(Number(el.dataset.eventEdit))));
+  document.querySelectorAll("[data-event-del]").forEach((el) =>
+    el.addEventListener("click", () => deleteEvent(Number(el.dataset.eventDel))));
+}
+
+function editEvent(id) {
+  const e = (state.events || []).find((x) => x.id === id);
+  if (!e) return;
+  editingEventId = id;
+  $("calFormTitle").textContent = "修改行程";
+  $("calSubmit").textContent = "儲存修改";
+  $("calCancel").classList.remove("hidden");
+  $("calDate").value = e.date; $("calTitle").value = e.title; $("calNote").value = e.note || "";
+  setStatus("calStatus", "");
+  $("calPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function submitEvent() {
+  const date = $("calDate").value, title = $("calTitle").value.trim();
+  if (!date || !title) { setStatus("calStatus", "請選日期並輸入行程", "error"); return; }
+  const body = { date, title, note: $("calNote").value.trim() };
+  $("calSubmit").disabled = true;
+  try {
+    if (editingEventId)
+      await api("/api/events/" + editingEventId, { method: "PUT", body: JSON.stringify(body) });
+    else
+      await api("/api/events", { method: "POST", body: JSON.stringify(body) });
+    calSelected = date;
+    calCursor = new Date(date + "T00:00:00"); calCursor.setDate(1);
+    resetCalForm();
+    await loadState();
+    setStatus("calStatus", "已儲存 " + title, "ok");
+  } catch (e) { setStatus("calStatus", e.message, "error"); }
+  $("calSubmit").disabled = false;
+}
+
+async function deleteEvent(id) {
+  const e = (state.events || []).find((x) => x.id === id);
+  if (!e || !confirm(`確定刪除行程「${e.title}」？`)) return;
+  try {
+    await api("/api/events/" + id, { method: "DELETE" });
+    if (editingEventId === id) resetCalForm();
+    await loadState();
+  } catch (err) { alert(err.message); }
+}
+
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); showView(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "board";
@@ -913,6 +1021,10 @@ $("contactSubmit").addEventListener("click", submitContact);
 $("contactCancel").addEventListener("click", resetContactForm);
 $("myChangePwBtn").addEventListener("click", changeMyPassword);
 $("exportBtn").addEventListener("click", exportMonthCsv);
+$("calPrev").addEventListener("click", () => { calCursor.setMonth(calCursor.getMonth() - 1); renderCalendar(); });
+$("calNext").addEventListener("click", () => { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); });
+$("calSubmit").addEventListener("click", submitEvent);
+$("calCancel").addEventListener("click", resetCalForm);
 $("annCancel").addEventListener("click", resetAnnForm);
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });

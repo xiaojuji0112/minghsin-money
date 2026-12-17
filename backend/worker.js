@@ -119,9 +119,11 @@ async function state(db, me = null) {
   const contacts = me ? (await db.prepare(
     "SELECT id, name, phone, title, note, category, person, landline FROM contacts ORDER BY category, sort, id").all()).results : [];
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
+  const events = me ? (await db.prepare(
+    "SELECT id, date, title, note, author FROM events ORDER BY date, id").all()).results : [];
   const auditLog = me && me.role === "admin" ? (await db.prepare(
     "SELECT id, actor, action, target, detail, created_at FROM audit_log ORDER BY id DESC LIMIT 200").all()).results : [];
-  return { people, transactions: txs, claims, announcements, contacts, audit_log: auditLog, setup_required: setupRequired, me };
+  return { people, transactions: txs, claims, announcements, contacts, events, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -499,6 +501,38 @@ export default {
       if (contactMatch && req.method === "DELETE") {
         if (!isAdminUser) return adminOnly();
         await db.prepare("DELETE FROM contacts WHERE id=?").bind(Number(contactMatch[1])).run();
+        return json({ ok: true });
+      }
+
+      // Calendar （行事曆）: any logged-in user can add/edit/delete.
+      if (path === "/api/events" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        if (!validDate(body.date) || !title) return err("日期或行程名稱不正確");
+        const r = await db.prepare("INSERT INTO events(date,title,note,author) VALUES(?,?,?,?)")
+          .bind(body.date, title, cleanText(body.note, 300), me.username).run();
+        await audit(db, me.username, "新增行程", body.date, title);
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const eventMatch = path.match(/^\/api\/events\/(\d+)$/);
+      if (eventMatch && req.method === "PUT") {
+        const body = await req.json().catch(() => ({}));
+        const title = cleanText(body.title, 80);
+        if (!validDate(body.date) || !title) return err("日期或行程名稱不正確");
+        const old = await db.prepare("SELECT date,title FROM events WHERE id=?")
+          .bind(Number(eventMatch[1])).first();
+        if (!old) return err("找不到這個行程", 404);
+        await db.prepare("UPDATE events SET date=?, title=?, note=?, updated_at=datetime('now') WHERE id=?")
+          .bind(body.date, title, cleanText(body.note, 300), Number(eventMatch[1])).run();
+        await audit(db, me.username, "修改行程", body.date, `${old.title}→${title}`);
+        return json({ ok: true });
+      }
+      if (eventMatch && req.method === "DELETE") {
+        const old = await db.prepare("SELECT date,title FROM events WHERE id=?")
+          .bind(Number(eventMatch[1])).first();
+        if (!old) return err("找不到這個行程", 404);
+        await db.prepare("DELETE FROM events WHERE id=?").bind(Number(eventMatch[1])).run();
+        await audit(db, me.username, "刪除行程", old.date, old.title);
         return json({ ok: true });
       }
 
