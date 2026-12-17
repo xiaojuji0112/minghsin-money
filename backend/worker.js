@@ -245,7 +245,7 @@ export default {
             "INSERT INTO accounts(username,password_hash,salt,role) VALUES(?,?,?,?)")
             .bind(username, await hashPassword(password, salt), salt, role).run();
           return json({ ok: true, id: r.meta.last_row_id });
-        } catch { return err("已有相同帳號", 409); }
+        } catch (e) { return String(e).includes("UNIQUE") ? err("已有相同帳號", 409) : err("新增失敗，資料庫寫入額度可能已用完，請明天再試", 503); }
       }
       const accountMatch = path.match(/^\/api\/accounts\/(\d+)$/);
       if (accountMatch && req.method === "PUT") {
@@ -304,7 +304,7 @@ export default {
         try {
           const r = await db.prepare("INSERT INTO people(name,sort) VALUES(?,?)").bind(name, row.s).run();
           return json({ ok: true, id: r.meta.last_row_id });
-        } catch { return err("已有同名人員", 409); }
+        } catch (e) { return String(e).includes("UNIQUE") ? err("已有同名人員", 409) : err("新增失敗，資料庫寫入額度可能已用完，請明天再試", 503); }
       }
 
       const personMatch = path.match(/^\/api\/people\/(\d+)$/);
@@ -327,7 +327,7 @@ export default {
           else
             await db.prepare("UPDATE people SET name=?, active=? WHERE id=?")
               .bind(name, body.active === false ? 0 : 1, Number(personMatch[1])).run();
-        } catch { return err("已有同名人員", 409); }
+        } catch (e) { return String(e).includes("UNIQUE") ? err("已有同名人員", 409) : err("修改失敗，資料庫寫入額度可能已用完，請明天再試", 503); }
         if (old.name !== name) {
           // Keep account, sessions, claim author and office contact in sync.
           await db.prepare("UPDATE accounts SET username=? WHERE username=?").bind(name, old.name).run();
@@ -336,6 +336,17 @@ export default {
           await db.prepare("UPDATE contacts SET name=? WHERE category='office' AND name=?").bind(name, old.name).run();
           await audit(db, me.username, "修改人員名字", old.name, `${old.name}→${name}`);
         }
+        return json({ ok: true });
+      }
+      if (personMatch && req.method === "DELETE") {
+        if (!isAdminUser) return adminOnly();
+        const old = await db.prepare("SELECT name FROM people WHERE id=?")
+          .bind(Number(personMatch[1])).first();
+        if (!old) return err("找不到這個人", 404);
+        await db.prepare("DELETE FROM transactions WHERE person_id=?").bind(Number(personMatch[1])).run();
+        await db.prepare("DELETE FROM claims WHERE person_id=?").bind(Number(personMatch[1])).run();
+        await db.prepare("DELETE FROM people WHERE id=?").bind(Number(personMatch[1])).run();
+        await audit(db, me.username, "刪除人員", old.name, "含餐費紀錄與零用金請領");
         return json({ ok: true });
       }
 

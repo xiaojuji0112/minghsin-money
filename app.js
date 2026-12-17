@@ -822,9 +822,16 @@ function renderPeopleAdmin() {
       <label class="chip-btn" style="cursor:pointer">頭像
         <input type="file" accept="image/*" class="hidden" data-person-avatar="${p.id}">
       </label>
+      <button class="chip-btn danger" type="button" data-person-del="${p.id}" data-person-del-name="${esc(p.name)}">刪除</button>
     </div>`).join("");
   document.querySelectorAll("[data-person-avatar]").forEach((el) =>
     el.addEventListener("change", () => uploadAvatar(Number(el.dataset.personAvatar), el.files[0])));
+  document.querySelectorAll("[data-person-del]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      if (!confirm(`確定刪除「${el.dataset.personDelName}」？他的餐費紀錄和零用金請領會一起刪掉，不能復原。`)) return;
+      try { await api("/api/people/" + el.dataset.personDel, { method: "DELETE" }); await loadState(); }
+      catch (e) { alert(e.message); }
+    }));
   document.querySelectorAll("[data-person-rename]").forEach((el) =>
     el.addEventListener("click", async () => {
       const id = Number(el.dataset.personRename);
