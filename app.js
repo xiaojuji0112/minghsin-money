@@ -323,8 +323,8 @@ function renderAdmin() {
   const setup = state.setup_required;
   $("loginTitle").textContent = setup ? "首次設定管理員密碼" : "登入";
   $("loginSubtitle").textContent = setup
-    ? "輸入一次性設定碼，並設定管理員密碼（帳號 admin）"
-    : "管理員與員工請輸入帳號密碼";
+    ? "輸入一次性設定碼，並設定管理員密碼（帳號 admin）" : "";
+  $("loginSubtitle").classList.toggle("hidden", !setup);
   $("setupCodeRow").classList.toggle("hidden", !setup);
   $("confirmRow").classList.toggle("hidden", !setup);
   $("loginBtn").textContent = setup ? "設定密碼並登入" : "登入";
