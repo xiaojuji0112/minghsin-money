@@ -232,3 +232,5 @@ body.locked #loginClose { display: none; }
 .person-card { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .avatar-img { border-radius: 50%; object-fit: cover; flex: none; border: 2px solid #bbf7d0; }
 .avatar-initial { display: inline-flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; }
+
+.person-card.rich { background: #fee2e2; border-color: #fca5a5; }

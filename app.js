@@ -79,7 +79,7 @@ function renderHome() {
   $("sortBtn").textContent = sortByBalance ? "餘額低→高" : "原順序";
 
   $("peopleList").innerHTML = list.length ? list.map((p) => `
-    <button type="button" class="person-card ${p.balance < 0 ? "negative" : p.balance < 200 ? "low" : ""}"
+    <button type="button" class="person-card ${p.balance < 0 ? "negative" : p.balance > 1000 ? "rich" : p.balance < 200 ? "low" : ""}"
       data-person="${p.id}">
       <div class="card-main">
         <div class="name">${esc(p.name)}</div>
