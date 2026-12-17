@@ -107,7 +107,7 @@ async function state(db, me = null) {
   const claims = (await db.prepare(
     "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by FROM claims ORDER BY date DESC, id DESC").all()).results;
   const announcements = (await db.prepare(
-    "SELECT id, title, body, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
+    "SELECT id, title, body, author, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
   // Contacts contain phone numbers: only logged-in users receive them.
   const contacts = me ? (await db.prepare(
     "SELECT id, name, phone, title, note FROM contacts ORDER BY sort, id").all()).results : [];
@@ -387,29 +387,32 @@ export default {
         return json({ ok: true });
       }
 
-      // Bulletin board （布告欄）.
+      // Bulletin board （布告欄）: any logged-in user posts; own posts editable,
+      // admin can edit/delete all.
       if (path === "/api/announcements" && req.method === "POST") {
-        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const title = cleanText(body.title, 80);
         if (!title) return err("請輸入公告標題");
-        const r = await db.prepare("INSERT INTO announcements(title,body) VALUES(?,?)")
-          .bind(title, cleanText(body.body, 2000)).run();
+        const r = await db.prepare("INSERT INTO announcements(title,body,author) VALUES(?,?,?)")
+          .bind(title, cleanText(body.body, 2000), me.username).run();
         return json({ ok: true, id: r.meta.last_row_id });
       }
       const annMatch = path.match(/^\/api\/announcements\/(\d+)$/);
-      if (annMatch && req.method === "PUT") {
-        if (!isAdminUser) return adminOnly();
+      if (annMatch && (req.method === "PUT" || req.method === "DELETE")) {
+        const ann = await db.prepare("SELECT author FROM announcements WHERE id=?")
+          .bind(Number(annMatch[1])).first();
+        if (!ann) return err("找不到公告", 404);
+        if (!isAdminUser && ann.author !== me.username)
+          return err("只能修改或刪除自己發的公告", 403);
+        if (req.method === "DELETE") {
+          await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
+          return json({ ok: true });
+        }
         const body = await req.json().catch(() => ({}));
         const title = cleanText(body.title, 80);
         if (!title) return err("請輸入公告標題");
         await db.prepare("UPDATE announcements SET title=?, body=?, updated_at=datetime('now') WHERE id=?")
           .bind(title, cleanText(body.body, 2000), Number(annMatch[1])).run();
-        return json({ ok: true });
-      }
-      if (annMatch && req.method === "DELETE") {
-        if (!isAdminUser) return adminOnly();
-        await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
         return json({ ok: true });
       }
 

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header class="topbar">
@@ -37,6 +37,7 @@
       </div>
     </div>
 
+    <div id="lowBalanceAlert" class="low-alert hidden"></div>
     <div class="toolbar">
       <input id="searchInput" type="search" placeholder="搜尋姓名" autocomplete="off">
       <button id="sortBtn" class="chip-btn" type="button">餘額低→高</button>
@@ -52,6 +53,7 @@
       <strong id="monthLabel" class="month-label"></strong>
       <button id="nextMonth" class="chip-btn" type="button">下個月 ›</button>
     </div>
+    <button id="exportBtn" class="chip-btn" type="button">匯出 Excel</button>
     <p class="hint" id="monthHint">紅色＝儲值　綠色＝扣餐費　左欄為目前總餘額</p>
     <div class="table-wrap"><table id="monthTable"></table></div>
     <p id="monthStatus" class="status"></p>
@@ -262,6 +264,14 @@
     </div>
     <div id="loginInfo" class="hidden">
       <p id="loginWho" class="hint"></p>
+      <label class="field">目前密碼
+        <input id="myOldPassword" type="password" autocomplete="current-password" placeholder="輸入目前密碼">
+      </label>
+      <label class="field">新密碼
+        <input id="myNewPassword" type="password" autocomplete="new-password" placeholder="至少 6 個字元">
+      </label>
+      <button id="myChangePwBtn" class="primary-btn" type="button">更改我的密碼</button>
+      <p id="myPwStatus" class="status"></p>
       <button id="sheetLogoutBtn" class="chip-btn danger" type="button">登出</button>
     </div>
   </div>
@@ -301,6 +311,6 @@
   </div>
 </div>
 
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>

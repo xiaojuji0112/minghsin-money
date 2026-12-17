@@ -60,6 +60,11 @@ function renderHome() {
   $("totalBalance").textContent = "$" + fmt(total);
   $("peopleCount").textContent = people.length + " 人";
   $("negativeCount").textContent = people.filter((p) => p.balance < 0).length + " 人";
+  const low = people.filter((p) => p.balance < 200).sort((a, b) => a.balance - b.balance);
+  $("lowBalanceAlert").classList.toggle("hidden", !low.length);
+  $("lowBalanceAlert").textContent = low.length
+    ? "餘額不足提醒（低於 $200）：" + low.map((p) => `${p.name} $${fmt(p.balance)}`).join("、") + "，請記得補錢"
+    : "";
 
   const q = $("searchInput").value.trim();
   let list = people.filter((p) => !q || p.name.includes(q));
@@ -558,14 +563,14 @@ function resetAnnForm() {
 }
 
 function renderBoard() {
-  $("boardForm").classList.toggle("hidden", !isAdmin());
+  $("boardForm").classList.toggle("hidden", !me());
   const list = state.announcements || [];
   $("boardList").innerHTML = list.length ? list.map((a) => `
     <article class="ann-card">
       <h3>${esc(a.title)}</h3>
-      <div class="ann-date">${esc(String(a.created_at || "").slice(0, 10))}</div>
+      <div class="ann-date">${a.author ? esc(a.author) + "・" : ""}${esc(String(a.created_at || "").slice(0, 10))}</div>
       ${a.body ? `<div class="ann-body">${esc(a.body)}</div>` : ""}
-      ${isAdmin() ? `<div class="row-actions">
+      ${(isAdmin() || (me() && a.author === me().username)) ? `<div class="row-actions">
         <button type="button" data-ann-edit="${a.id}">修改</button>
         <button type="button" class="del" data-ann-del="${a.id}">刪除</button></div>` : ""}
     </article>`).join("")
@@ -702,6 +707,59 @@ async function deleteContact(id) {
   } catch (e) { alert(e.message); }
 }
 
+/* ---------- change my password / export ---------- */
+async function changeMyPassword() {
+  const oldPw = $("myOldPassword").value, newPw = $("myNewPassword").value;
+  if (!oldPw || newPw.length < 6) {
+    setStatus("myPwStatus", "請輸入目前密碼，新密碼至少 6 個字元", "error"); return;
+  }
+  $("myChangePwBtn").disabled = true;
+  try {
+    const r = await api("/api/change-password", { method: "POST",
+      body: JSON.stringify({ old_password: oldPw, new_password: newPw }) });
+    localStorage.setItem("mm_admin_token", r.token);
+    $("myOldPassword").value = ""; $("myNewPassword").value = "";
+    setStatus("myPwStatus", "密碼已更改，下次登入請用新密碼", "ok");
+  } catch (e) { setStatus("myPwStatus", e.message, "error"); }
+  $("myChangePwBtn").disabled = false;
+}
+
+function exportMonthCsv() {
+  const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
+  const days = new Date(y, m + 1, 0).getDate();
+  const prefix = `${y}-${String(m + 1).padStart(2, "0")}-`;
+  const byPersonDay = new Map();
+  const dailySum = new Array(days + 1).fill(0);
+  let opening = 0;
+  for (const t of state.transactions) {
+    if (t.date < prefix + "01") opening += t.amount;
+    if (!t.date.startsWith(prefix)) continue;
+    const d = Number(t.date.slice(8));
+    dailySum[d] += t.amount;
+    const key = t.person_id + "|" + d;
+    byPersonDay.set(key, (byPersonDay.get(key) || 0) + t.amount);
+  }
+  const escCsv = (v) => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  const rows = [["姓名", "餐費剩餘", ...Array.from({ length: days }, (_, i) => `${m + 1}/${i + 1}`)]];
+  const people = state.people.filter((x) => x.active);
+  for (const p of people) {
+    rows.push([p.name, p.balance,
+      ...Array.from({ length: days }, (_, i) => byPersonDay.get(p.id + "|" + (i + 1)) || 0)]);
+  }
+  const total = people.reduce((sum, p) => sum + p.balance, 0);
+  rows.push(["總計", total, ...Array(days).fill("")]);
+  let cum = opening;
+  const remain = ["每日剩餘金額", ""], change = ["每日增減金額", ""];
+  for (let d = 1; d <= days; d++) { cum += dailySum[d]; remain.push(cum); change.push(dailySum[d]); }
+  rows.push(remain, change);
+  const csv = "\uFEFF" + rows.map((r) => r.map(escCsv).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `餐費月表-${y}-${String(m + 1).padStart(2, "0")}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
 function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }
 
 /* ---------- wiring ---------- */
@@ -756,6 +814,8 @@ $("annSubmit").addEventListener("click", submitAnn);
 $("contactSearch").addEventListener("input", renderContacts);
 $("contactSubmit").addEventListener("click", submitContact);
 $("contactCancel").addEventListener("click", resetContactForm);
+$("myChangePwBtn").addEventListener("click", changeMyPassword);
+$("exportBtn").addEventListener("click", exportMonthCsv);
 $("annCancel").addEventListener("click", resetAnnForm);
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });
