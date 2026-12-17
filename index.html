@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>Minghsin Money</title>
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="topbar">
@@ -16,7 +16,7 @@
       <p>餐費・零用金・布告欄</p>
     </div>
   </div>
-  <button id="adminBtn" class="admin-btn" type="button">管理員</button>
+  <button id="adminBtn" class="admin-btn" type="button">登入</button>
 </header>
 
 <main>
@@ -59,22 +59,29 @@
 
   <section id="view-admin" class="view">
     <div id="adminGate" class="panel">
-      <h2 id="gateTitle">管理員登入</h2>
-      <p id="gateHint" class="hint">一般人免登入看餘額；只有管理員可以修改。</p>
-      <label id="setupCodeRow" class="field hidden">一次性設定碼
-        <input id="setupCode" type="text" autocomplete="one-time-code" placeholder="輸入設定碼">
-      </label>
-      <label class="field">管理員密碼
-        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="輸入密碼">
-      </label>
-      <label id="confirmRow" class="field hidden">再輸入一次密碼
-        <input id="adminPassword2" type="password" autocomplete="new-password" placeholder="確認密碼">
-      </label>
-      <button id="loginBtn" class="primary-btn" type="button">登入</button>
-      <p id="gateStatus" class="status"></p>
+      <h2>後台設定</h2>
+      <p class="hint">餐費與後台設定只有管理員可以操作。請先點右上角「登入」，用管理員帳號登入。</p>
     </div>
 
     <div id="adminPanel" class="hidden">
+      <div class="panel">
+        <h2>帳號管理</h2>
+        <div id="accountList" class="detail-list"></div>
+        <label class="field">新帳號
+          <input id="newUsername" type="text" maxlength="40" placeholder="帳號名稱" autocomplete="off">
+        </label>
+        <label class="field">密碼
+          <input id="newAccountPassword" type="password" placeholder="至少 6 個字元" autocomplete="new-password">
+        </label>
+        <label class="field">身分
+          <select id="newAccountRole">
+            <option value="employee">員工</option>
+            <option value="admin">管理員</option>
+          </select>
+        </label>
+        <button id="addAccountBtn" class="primary-btn" type="button">新增帳號</button>
+        <p id="accountStatus" class="status"></p>
+      </div>
       <div class="panel">
         <h2>新增人員</h2>
         <div class="field-row">
@@ -195,6 +202,38 @@
   </div>
 </div>
 
+<div id="loginSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div>
+        <h2 id="loginTitle">登入</h2>
+        <p id="loginSubtitle">管理員與員工請輸入帳號密碼</p>
+      </div>
+      <button id="loginClose" class="chip-btn" type="button">關閉</button>
+    </div>
+    <div id="loginForm">
+      <label id="setupCodeRow" class="field hidden">一次性設定碼
+        <input id="setupCode" type="text" autocomplete="one-time-code" placeholder="輸入設定碼">
+      </label>
+      <label class="field">帳號
+        <input id="loginUsername" type="text" autocomplete="username" placeholder="輸入帳號">
+      </label>
+      <label class="field">密碼
+        <input id="adminPassword" type="password" autocomplete="current-password" placeholder="輸入密碼">
+      </label>
+      <label id="confirmRow" class="field hidden">再輸入一次密碼
+        <input id="adminPassword2" type="password" autocomplete="new-password" placeholder="確認密碼">
+      </label>
+      <button id="loginBtn" class="primary-btn" type="button">登入</button>
+      <p id="gateStatus" class="status"></p>
+    </div>
+    <div id="loginInfo" class="hidden">
+      <p id="loginWho" class="hint"></p>
+      <button id="sheetLogoutBtn" class="chip-btn danger" type="button">登出</button>
+    </div>
+  </div>
+</div>
+
 <div id="claimSheet" class="sheet-backdrop hidden">
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head">
@@ -229,6 +268,6 @@
   </div>
 </div>
 
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

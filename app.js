@@ -10,7 +10,12 @@ let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
 
 const token = () => localStorage.getItem("mm_admin_token") || "";
-const isAdmin = () => !!token();
+const me = () => state.me || (token()
+  ? { username: localStorage.getItem("mm_username") || "admin",
+      role: localStorage.getItem("mm_role") || "admin" } : null);
+const isAdmin = () => !!me() && me().role === "admin";
+const isEmployee = () => !!me() && me().role === "employee";
+const canClaim = () => isAdmin() || isEmployee();
 
 async function api(path, options = {}) {
   const headers = { "Content-Type": "application/json" };
@@ -272,20 +277,83 @@ async function saveCell() {
 
 /* ---------- admin ---------- */
 function renderAdmin() {
-  const admin = isAdmin();
-  $("adminBtn").textContent = admin ? "管理員模式" : "管理員";
-  $("adminBtn").classList.toggle("on", admin);
-  $("adminGate").classList.toggle("hidden", admin);
-  $("adminPanel").classList.toggle("hidden", !admin);
+  const user = me();
+  $("adminBtn").textContent = !user ? "登入" : user.role === "admin" ? "管理員模式" : "員工模式";
+  $("adminBtn").classList.toggle("on", !!user);
+  $("adminGate").classList.toggle("hidden", isAdmin());
+  $("adminPanel").classList.toggle("hidden", !isAdmin());
   const setup = state.setup_required;
-  $("gateTitle").textContent = setup ? "首次設定管理員密碼" : "管理員登入";
-  $("gateHint").textContent = setup
-    ? "輸入一次性設定碼，並設定之後登入用的管理員密碼。"
-    : "一般人免登入看餘額；只有管理員可以修改。";
+  $("loginTitle").textContent = setup ? "首次設定管理員密碼" : "登入";
+  $("loginSubtitle").textContent = setup
+    ? "輸入一次性設定碼，並設定管理員密碼（帳號 admin）"
+    : "管理員與員工請輸入帳號密碼";
   $("setupCodeRow").classList.toggle("hidden", !setup);
   $("confirmRow").classList.toggle("hidden", !setup);
   $("loginBtn").textContent = setup ? "設定密碼並登入" : "登入";
+  $("loginForm").classList.toggle("hidden", !!user);
+  $("loginInfo").classList.toggle("hidden", !user);
+  if (user) $("loginWho").textContent =
+    `目前登入：${user.username}（${user.role === "admin" ? "管理員" : "員工"}）`;
+  if (isAdmin()) loadAccounts();
+}
 
+let accountsCache = [];
+async function loadAccounts() {
+  try {
+    const data = await api("/api/accounts");
+    accountsCache = data.accounts;
+    $("accountList").innerHTML = accountsCache.map((a) => `
+      <div class="detail-row">
+        <div>
+          <div class="d-note"><b>${esc(a.username)}</b>
+            <span class="badge ${a.role === "admin" ? "on" : ""}">${a.role === "admin" ? "管理員" : "員工"}</span></div>
+          <div class="row-actions">
+            <button type="button" data-acc-role="${a.id}">${a.role === "admin" ? "改為員工" : "改為管理員"}</button>
+            <button type="button" data-acc-pw="${a.id}">重設密碼</button>
+            <button type="button" class="del" data-acc-del="${a.id}">刪除</button>
+          </div>
+        </div>
+      </div>`).join("");
+    document.querySelectorAll("[data-acc-role]").forEach((el) =>
+      el.addEventListener("click", () => changeAccountRole(Number(el.dataset.accRole))));
+    document.querySelectorAll("[data-acc-pw]").forEach((el) =>
+      el.addEventListener("click", () => resetAccountPassword(Number(el.dataset.accPw))));
+    document.querySelectorAll("[data-acc-del]").forEach((el) =>
+      el.addEventListener("click", () => deleteAccount(Number(el.dataset.accDel))));
+  } catch (e) { setStatus("accountStatus", e.message, "error"); }
+}
+
+async function changeAccountRole(id) {
+  const a = accountsCache.find((x) => x.id === id);
+  if (!a) return;
+  const role = a.role === "admin" ? "employee" : "admin";
+  if (!confirm(`確定把 ${a.username} 改為${role === "admin" ? "管理員" : "員工"}？`)) return;
+  try {
+    await api("/api/accounts/" + id, { method: "PUT", body: JSON.stringify({ role }) });
+    await loadState();
+    setStatus("accountStatus", `已把 ${a.username} 改為${role === "admin" ? "管理員" : "員工"}`, "ok");
+  } catch (e) { setStatus("accountStatus", e.message, "error"); }
+}
+
+async function resetAccountPassword(id) {
+  const a = accountsCache.find((x) => x.id === id);
+  if (!a) return;
+  const password = prompt(`輸入 ${a.username} 的新密碼（至少 6 個字元）`);
+  if (!password) return;
+  try {
+    await api("/api/accounts/" + id, { method: "PUT", body: JSON.stringify({ password }) });
+    setStatus("accountStatus", `已重設 ${a.username} 的密碼`, "ok");
+  } catch (e) { setStatus("accountStatus", e.message, "error"); }
+}
+
+async function deleteAccount(id) {
+  const a = accountsCache.find((x) => x.id === id);
+  if (!a || !confirm(`確定刪除帳號 ${a.username}？`)) return;
+  try {
+    await api("/api/accounts/" + id, { method: "DELETE" });
+    await loadState();
+    setStatus("accountStatus", `已刪除帳號 ${a.username}`, "ok");
+  } catch (e) { setStatus("accountStatus", e.message, "error"); }
 }
 
 async function handleLogin() {
@@ -299,11 +367,17 @@ async function handleLogin() {
         body: JSON.stringify({ code: $("setupCode").value.trim(), password }),
       });
     } else {
-      data = await api("/api/login", { method: "POST", body: JSON.stringify({ password }) });
+      data = await api("/api/login", {
+        method: "POST",
+        body: JSON.stringify({ username: $("loginUsername").value.trim(), password }),
+      });
     }
     localStorage.setItem("mm_admin_token", data.token);
+    localStorage.setItem("mm_username", data.username || "admin");
+    localStorage.setItem("mm_role", data.role || "admin");
     $("adminPassword").value = ""; $("adminPassword2").value = ""; $("setupCode").value = "";
     setStatus("gateStatus", "");
+    $("loginSheet").classList.add("hidden");
     await loadState();
   } catch (e) { setStatus("gateStatus", e.message, "error"); }
 }
@@ -359,20 +433,21 @@ function openClaims(personId) {
   const s = claimSums(list);
   $("claimName").textContent = p.name;
   $("claimTotals").textContent = `未請款 $${fmt(s.unpaid)}・已請款 $${fmt(s.paid)}`;
-  $("claimForm").classList.toggle("hidden", !isAdmin());
-  if (isAdmin() && editingClaimId === null) resetClaimForm();
+  $("claimForm").classList.toggle("hidden", !canClaim());
+  $("claimClaimed").disabled = !isAdmin();
+  if (canClaim() && editingClaimId === null) resetClaimForm();
   $("claimList").innerHTML = list.length ? list.map((c) => `
     <div class="detail-row">
       <div>
         <div class="d-date">${esc(c.date)}</div>
         <div class="d-note">${esc(c.detail)}</div>
-        ${isAdmin() ? `<div class="claim-checks">
+        ${canClaim() ? `<div class="claim-checks">
           <label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}> 證明已給</label>
-          <label class="check"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""}> 已請款</label>
+          <label class="check"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""} ${isAdmin() ? "" : "disabled"}> 已請款</label>
         </div>
-        <div class="row-actions">
+        ${(isAdmin() || c.created_by === (me() && me().username)) ? `<div class="row-actions">
           <button type="button" data-claim-edit="${c.id}">修改</button>
-          <button type="button" class="del" data-claim-del="${c.id}">刪除</button></div>`
+          <button type="button" class="del" data-claim-del="${c.id}">刪除</button></div>` : ""}`
         : `<div>
           <span class="badge ${c.proof_given ? "on" : "warn"}">${c.proof_given ? "證明已給" : "證明未給"}</span>
           <span class="badge ${c.claimed ? "on" : "warn"}">${c.claimed ? "已請款" : "未請款"}</span>
@@ -542,7 +617,27 @@ document.querySelectorAll(".nav-btn").forEach((btn) =>
 document.querySelectorAll("[data-meal-tab]").forEach((btn) =>
   btn.addEventListener("click", () => { currentMealTab = btn.dataset.mealTab; showView(); }));
 $("adminBtn").addEventListener("click", () => {
-  currentSection = "meal"; currentMealTab = "admin"; showView();
+  if (isAdmin()) { currentSection = "meal"; currentMealTab = "admin"; showView(); }
+  else $("loginSheet").classList.remove("hidden");
+});
+$("loginClose").addEventListener("click", () => $("loginSheet").classList.add("hidden"));
+$("loginSheet").addEventListener("click", (e) => {
+  if (e.target === $("loginSheet")) $("loginSheet").classList.add("hidden");
+});
+$("addAccountBtn").addEventListener("click", async () => {
+  const username = $("newUsername").value.trim();
+  const password = $("newAccountPassword").value;
+  if (!username) { setStatus("accountStatus", "請輸入帳號", "error"); return; }
+  if (password.length < 6) { setStatus("accountStatus", "密碼至少 6 個字元", "error"); return; }
+  try {
+    await api("/api/accounts", {
+      method: "POST",
+      body: JSON.stringify({ username, password, role: $("newAccountRole").value }),
+    });
+    $("newUsername").value = ""; $("newAccountPassword").value = "";
+    await loadState();
+    setStatus("accountStatus", "已新增帳號 " + username, "ok");
+  } catch (e) { setStatus("accountStatus", e.message, "error"); }
 });
 $("claimClose").addEventListener("click", () => $("claimSheet").classList.add("hidden"));
 $("claimSheet").addEventListener("click", (e) => {
@@ -592,14 +687,22 @@ $("changePasswordBtn").addEventListener("click", async () => {
       body: JSON.stringify({ old_password: $("oldPassword").value, new_password: $("newPassword").value }),
     });
     localStorage.setItem("mm_admin_token", data.token);
+    if (data.username) localStorage.setItem("mm_username", data.username);
+    if (data.role) localStorage.setItem("mm_role", data.role);
     $("oldPassword").value = ""; $("newPassword").value = "";
     setStatus("settingStatus", "密碼已更換", "ok");
   } catch (e) { setStatus("settingStatus", e.message, "error"); }
 });
-$("logoutBtn").addEventListener("click", async () => {
+async function doLogout() {
   try { await api("/api/logout", { method: "POST", body: "{}" }); } catch {}
   localStorage.removeItem("mm_admin_token");
-  renderAll();
-});
+  localStorage.removeItem("mm_username");
+  localStorage.removeItem("mm_role");
+  state.me = null;
+  $("loginSheet").classList.add("hidden");
+  await loadState().catch(() => renderAll());
+}
+$("logoutBtn").addEventListener("click", doLogout);
+$("sheetLogoutBtn").addEventListener("click", doLogout);
 
 loadState().catch((e) => setStatus("homeStatus", "載入失敗：" + e.message, "error"));

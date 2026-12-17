@@ -47,13 +47,17 @@ async function setSetting(db, key, value) {
     .bind(key, value).run();
 }
 
-async function requireAdmin(req, db) {
+async function authContext(req, db) {
   const auth = req.headers.get("Authorization") || "";
   const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token) return false;
-  const row = await db.prepare("SELECT expires_at FROM sessions WHERE token_hash=?")
+  if (!token) return null;
+  const row = await db.prepare(
+    "SELECT expires_at, account_id, username, role FROM sessions WHERE token_hash=?")
     .bind(await sha256(token)).first();
-  return !!row && row.expires_at > Date.now();
+  if (!row || row.expires_at <= Date.now()) return null;
+  // Sessions issued before accounts existed are the original admin.
+  return { accountId: row.account_id, username: row.username || "admin",
+           role: row.role || "admin" };
 }
 
 async function rateLimited(db, ip) {
@@ -67,11 +71,14 @@ async function recordAttempt(db, ip) {
   await db.prepare("DELETE FROM login_attempts WHERE ts<?").bind(Date.now() - 24 * 3600 * 1000).run();
 }
 
-async function issueSession(db) {
+async function issueSession(db, account = null) {
   const token = randomHex(32);
   const now = Date.now();
-  await db.prepare("INSERT INTO sessions(token_hash,expires_at,created_at) VALUES(?,?,?)")
-    .bind(await sha256(token), now + 30 * 24 * 3600 * 1000, now).run();
+  await db.prepare(
+    "INSERT INTO sessions(token_hash,expires_at,created_at,account_id,username,role) VALUES(?,?,?,?,?,?)")
+    .bind(await sha256(token), now + 30 * 24 * 3600 * 1000, now,
+          account ? account.id : null, account ? account.username : "admin",
+          account ? account.role : "admin").run();
   await db.prepare("DELETE FROM sessions WHERE expires_at<?").bind(now).run();
   return token;
 }
@@ -88,7 +95,7 @@ function cleanText(s, max) {
   return String(s ?? "").trim().slice(0, max);
 }
 
-async function state(db) {
+async function state(db, me = null) {
   const people = (await db.prepare(
     `SELECT p.id, p.name, p.sort, p.active,
             COALESCE(SUM(t.amount),0) AS balance,
@@ -98,11 +105,11 @@ async function state(db) {
   const txs = (await db.prepare(
     "SELECT id, person_id, date, amount, note FROM transactions ORDER BY date, id").all()).results;
   const claims = (await db.prepare(
-    "SELECT id, person_id, date, detail, amount, proof_given, claimed FROM claims ORDER BY date DESC, id DESC").all()).results;
+    "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by FROM claims ORDER BY date DESC, id DESC").all()).results;
   const announcements = (await db.prepare(
     "SELECT id, title, body, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
   const setupRequired = !(await getSetting(db, "admin_password_hash"));
-  return { people, transactions: txs, claims, announcements, setup_required: setupRequired };
+  return { people, transactions: txs, claims, announcements, setup_required: setupRequired, me };
 }
 
 export default {
@@ -115,7 +122,8 @@ export default {
 
     try {
       if (path === "/health") return json({ ok: true });
-      if (path === "/api/state" && req.method === "GET") return json(await state(db));
+      if (path === "/api/state" && req.method === "GET")
+        return json(await state(db, await authContext(req, db)));
 
       if (path === "/api/setup" && req.method === "POST") {
         if (await getSetting(db, "admin_password_hash")) return err("管理員密碼已設定", 409);
@@ -139,19 +147,29 @@ export default {
       if (path === "/api/login" && req.method === "POST") {
         if (await rateLimited(db, ip)) return err("嘗試次數過多，請 10 分鐘後再試", 429);
         const body = await req.json().catch(() => ({}));
-        const salt = await getSetting(db, "admin_password_salt");
-        const hash = await getSetting(db, "admin_password_hash");
-        if (!salt || !hash) return err("尚未設定管理員密碼", 409);
-        const candidate = await hashPassword(String(body.password ?? ""), salt);
-        if (!timingSafeEqual(candidate, hash)) {
+        const username = cleanText(body.username, 40) || "admin";
+        const account = await db.prepare(
+          "SELECT id, username, password_hash, salt, role FROM accounts WHERE username=?")
+          .bind(username).first();
+        if (!account) {
           await recordAttempt(db, ip);
-          return err("密碼不正確", 401);
+          return err("帳號或密碼不正確", 401);
         }
-        return json({ ok: true, token: await issueSession(db) });
+        const candidate = await hashPassword(String(body.password ?? ""), account.salt);
+        if (!timingSafeEqual(candidate, account.password_hash)) {
+          await recordAttempt(db, ip);
+          return err("帳號或密碼不正確", 401);
+        }
+        return json({ ok: true, token: await issueSession(db, account),
+                      username: account.username, role: account.role });
       }
 
-      // Everything below is admin-only.
-      if (!(await requireAdmin(req, db))) return err("需要管理員登入", 401);
+      // Everything below needs a login. Meal/board/accounts are admin-only;
+      // employees may only add petty-cash claims and tick proof-given.
+      const me = await authContext(req, db);
+      if (!me) return err("需要登入", 401);
+      const isAdminUser = me.role === "admin";
+      const adminOnly = () => err("只有管理員可以操作", 403);
 
       if (path === "/api/logout" && req.method === "POST") {
         const token = (req.headers.get("Authorization") || "").slice(7);
@@ -161,20 +179,101 @@ export default {
 
       if (path === "/api/change-password" && req.method === "POST") {
         const body = await req.json().catch(() => ({}));
-        const salt = await getSetting(db, "admin_password_salt");
-        const hash = await getSetting(db, "admin_password_hash");
-        if (!timingSafeEqual(await hashPassword(String(body.old_password ?? ""), salt), hash))
+        const account = await db.prepare(
+          "SELECT id, username, password_hash, salt, role FROM accounts WHERE username=?")
+          .bind(me.username).first();
+        if (!account) return err("找不到帳號", 404);
+        if (!timingSafeEqual(await hashPassword(String(body.old_password ?? ""), account.salt),
+                             account.password_hash))
           return err("目前密碼不正確", 401);
         const password = String(body.new_password ?? "");
         if (password.length < 6 || password.length > 72) return err("新密碼需 6–72 個字元");
         const newSalt = randomHex(16);
-        await setSetting(db, "admin_password_salt", newSalt);
-        await setSetting(db, "admin_password_hash", await hashPassword(password, newSalt));
-        await db.prepare("DELETE FROM sessions").run();
-        return json({ ok: true, token: await issueSession(db) });
+        const newHash = await hashPassword(password, newSalt);
+        await db.prepare("UPDATE accounts SET password_hash=?, salt=? WHERE id=?")
+          .bind(newHash, newSalt, account.id).run();
+        if (account.username === "admin") {
+          await setSetting(db, "admin_password_salt", newSalt);
+          await setSetting(db, "admin_password_hash", newHash);
+        }
+        await db.prepare("DELETE FROM sessions WHERE username=?").bind(me.username).run();
+        return json({ ok: true, token: await issueSession(db, account),
+                      username: account.username, role: account.role });
+      }
+
+      // Account management （後台設定）: admin only.
+      if (path === "/api/accounts" && req.method === "GET") {
+        if (!isAdminUser) return adminOnly();
+        const rows = (await db.prepare(
+          "SELECT id, username, role, created_at FROM accounts ORDER BY id").all()).results;
+        return json({ accounts: rows });
+      }
+      if (path === "/api/accounts" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
+        const body = await req.json().catch(() => ({}));
+        const username = cleanText(body.username, 40);
+        const password = String(body.password ?? "");
+        const role = body.role === "admin" ? "admin" : "employee";
+        if (!username || /[<>&"'\s]/.test(username)) return err("帳號不正確");
+        if (password.length < 6 || password.length > 72) return err("密碼需 6–72 個字元");
+        const salt = randomHex(16);
+        try {
+          const r = await db.prepare(
+            "INSERT INTO accounts(username,password_hash,salt,role) VALUES(?,?,?,?)")
+            .bind(username, await hashPassword(password, salt), salt, role).run();
+          return json({ ok: true, id: r.meta.last_row_id });
+        } catch { return err("已有相同帳號", 409); }
+      }
+      const accountMatch = path.match(/^\/api\/accounts\/(\d+)$/);
+      if (accountMatch && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
+        const body = await req.json().catch(() => ({}));
+        const target = await db.prepare("SELECT id, username, role FROM accounts WHERE id=?")
+          .bind(Number(accountMatch[1])).first();
+        if (!target) return err("找不到帳號", 404);
+        const role = body.role === "admin" ? "admin" : body.role === "employee" ? "employee" : target.role;
+        if (target.role === "admin" && role !== "admin") {
+          const admins = await db.prepare(
+            "SELECT COUNT(*) AS n FROM accounts WHERE role='admin'").first();
+          if (admins.n <= 1) return err("至少要保留一個管理員帳號");
+        }
+        const password = String(body.password ?? "");
+        if (password) {
+          if (password.length < 6 || password.length > 72) return err("密碼需 6–72 個字元");
+          const salt = randomHex(16);
+          const hash = await hashPassword(password, salt);
+          await db.prepare("UPDATE accounts SET role=?, password_hash=?, salt=? WHERE id=?")
+            .bind(role, hash, salt, target.id).run();
+          if (target.username === "admin") {
+            await setSetting(db, "admin_password_salt", salt);
+            await setSetting(db, "admin_password_hash", hash);
+          }
+          await db.prepare("DELETE FROM sessions WHERE username=? AND token_hash<>?")
+            .bind(target.username, await sha256((req.headers.get("Authorization") || "").slice(7))).run();
+        } else {
+          await db.prepare("UPDATE accounts SET role=? WHERE id=?").bind(role, target.id).run();
+        }
+        await db.prepare("UPDATE sessions SET role=? WHERE username=?").bind(role, target.username).run();
+        return json({ ok: true });
+      }
+      if (accountMatch && req.method === "DELETE") {
+        if (!isAdminUser) return adminOnly();
+        const target = await db.prepare("SELECT id, username, role FROM accounts WHERE id=?")
+          .bind(Number(accountMatch[1])).first();
+        if (!target) return err("找不到帳號", 404);
+        if (target.username === me.username) return err("不能刪除自己目前登入的帳號");
+        if (target.role === "admin") {
+          const admins = await db.prepare(
+            "SELECT COUNT(*) AS n FROM accounts WHERE role='admin'").first();
+          if (admins.n <= 1) return err("至少要保留一個管理員帳號");
+        }
+        await db.prepare("DELETE FROM accounts WHERE id=?").bind(target.id).run();
+        await db.prepare("DELETE FROM sessions WHERE username=?").bind(target.username).run();
+        return json({ ok: true });
       }
 
       if (path === "/api/people" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
         if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
@@ -187,6 +286,7 @@ export default {
 
       const personMatch = path.match(/^\/api\/people\/(\d+)$/);
       if (personMatch && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const name = cleanText(body.name, 30);
         if (!name || /[<>&"']/.test(name)) return err("姓名不正確");
@@ -198,6 +298,7 @@ export default {
       }
 
       if (path === "/api/transactions" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const personId = Number(body.person_id);
         const amount = Number(body.amount);
@@ -212,6 +313,7 @@ export default {
 
       const txMatch = path.match(/^\/api\/transactions\/(\d+)$/);
       if (txMatch && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const amount = Number(body.amount);
         if (!validDate(body.date) || !validAmount(amount)) return err("日期或金額不正確");
@@ -220,6 +322,7 @@ export default {
         return json({ ok: true });
       }
       if (txMatch && req.method === "DELETE") {
+        if (!isAdminUser) return adminOnly();
         await db.prepare("DELETE FROM transactions WHERE id=?").bind(Number(txMatch[1])).run();
         return json({ ok: true });
       }
@@ -236,8 +339,9 @@ export default {
         const person = await db.prepare("SELECT id FROM people WHERE id=?").bind(personId).first();
         if (!person) return err("找不到這個人", 404);
         const r = await db.prepare(
-          "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed) VALUES(?,?,?,?,?,?)")
-          .bind(personId, body.date, detail, amount, body.proof_given ? 1 : 0, body.claimed ? 1 : 0).run();
+          "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed,created_by) VALUES(?,?,?,?,?,?,?)")
+          .bind(personId, body.date, detail, amount, body.proof_given ? 1 : 0,
+                isAdminUser && body.claimed ? 1 : 0, me.username).run();
         return json({ ok: true, id: r.meta.last_row_id });
       }
       const claimMatch = path.match(/^\/api\/claims\/(\d+)$/);
@@ -247,19 +351,37 @@ export default {
         const detail = cleanText(body.detail, 120);
         if (!validDate(body.date) || !Number.isInteger(amount) || amount <= 0 || amount > 1000000 || !detail)
           return err("日期、明細或金額不正確");
+        const existing = await db.prepare("SELECT * FROM claims WHERE id=?")
+          .bind(Number(claimMatch[1])).first();
+        if (!existing) return err("找不到這筆請領", 404);
+        if (!isAdminUser) {
+          // Employees: tick proof-given on any claim; edit only their own;
+          // the claimed flag is admin-only.
+          const own = existing.created_by === me.username;
+          const onlyProof = body.date === existing.date && detail === existing.detail &&
+            amount === existing.amount;
+          if (!own && !onlyProof) return adminOnly();
+          if (!!body.claimed !== !!existing.claimed) return err("已請款勾選只有管理員可以改", 403);
+        }
         await db.prepare(
           "UPDATE claims SET date=?, detail=?, amount=?, proof_given=?, claimed=?, updated_at=datetime('now') WHERE id=?")
-          .bind(body.date, detail, amount, body.proof_given ? 1 : 0, body.claimed ? 1 : 0,
+          .bind(body.date, detail, amount, body.proof_given ? 1 : 0,
+                isAdminUser ? (body.claimed ? 1 : 0) : existing.claimed,
                 Number(claimMatch[1])).run();
         return json({ ok: true });
       }
       if (claimMatch && req.method === "DELETE") {
+        const existing = await db.prepare("SELECT created_by FROM claims WHERE id=?")
+          .bind(Number(claimMatch[1])).first();
+        if (!existing) return err("找不到這筆請領", 404);
+        if (!isAdminUser && existing.created_by !== me.username) return adminOnly();
         await db.prepare("DELETE FROM claims WHERE id=?").bind(Number(claimMatch[1])).run();
         return json({ ok: true });
       }
 
       // Bulletin board （布告欄）.
       if (path === "/api/announcements" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const title = cleanText(body.title, 80);
         if (!title) return err("請輸入公告標題");
@@ -269,6 +391,7 @@ export default {
       }
       const annMatch = path.match(/^\/api\/announcements\/(\d+)$/);
       if (annMatch && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const title = cleanText(body.title, 80);
         if (!title) return err("請輸入公告標題");
@@ -277,6 +400,7 @@ export default {
         return json({ ok: true });
       }
       if (annMatch && req.method === "DELETE") {
+        if (!isAdminUser) return adminOnly();
         await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
         return json({ ok: true });
       }
