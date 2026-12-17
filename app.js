@@ -637,18 +637,20 @@ function renderContacts() {
   const q = $("contactSearch").value.trim();
   const list = (state.contacts || []).filter(
     (c) => !q || c.name.includes(q) || (c.phone || "").includes(q));
-  $("contactList").innerHTML = list.length ? list.map((c) => `
-    <div class="contact-card">
-      <div class="name">${esc(c.name)}</div>
-      ${c.title ? `<div class="title">${esc(c.title)}</div>` : ""}
-      ${c.phone ? `<a class="phone" href="tel:${esc(c.phone.replace(/[^0-9+]/g, ""))}">${esc(c.phone)}</a>`
-                : `<span class="phone empty">尚未填電話</span>`}
-      ${c.note ? `<div class="note">${esc(c.note)}</div>` : ""}
-      ${isAdmin() ? `<div class="row-actions">
+  $("contactTable").innerHTML =
+    "<tr><th>姓名</th><th>職稱</th><th>電話</th><th>備註</th>" +
+    (isAdmin() ? "<th>操作</th>" : "") + "</tr>" +
+    (list.length ? list.map((c) => `
+    <tr>
+      <td class="c-name">${esc(c.name)}</td>
+      <td>${esc(c.title || "—")}</td>
+      <td>${c.phone ? `<a class="phone" href="tel:${esc(c.phone.replace(/[^0-9+]/g, ""))}">${esc(c.phone)}</a>` : "—"}</td>
+      <td class="c-note">${esc(c.note || "—")}</td>
+      ${isAdmin() ? `<td><div class="row-actions">
         <button type="button" data-contact-edit="${c.id}">修改</button>
-        <button type="button" class="del" data-contact-del="${c.id}">刪除</button></div>` : ""}
-    </div>`).join("")
-    : `<div class="empty">找不到聯絡人</div>`;
+        <button type="button" class="del" data-contact-del="${c.id}">刪除</button></div></td>` : ""}
+    </tr>`).join("")
+    : `<tr><td colspan="${isAdmin() ? 5 : 4}" class="c-empty">找不到聯絡人</td></tr>`);
   document.querySelectorAll("[data-contact-edit]").forEach((el) =>
     el.addEventListener("click", () => editContact(Number(el.dataset.contactEdit))));
   document.querySelectorAll("[data-contact-del]").forEach((el) =>
