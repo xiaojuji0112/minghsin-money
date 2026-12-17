@@ -165,7 +165,7 @@ function renderMonth() {
   }
   const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0);
   html += `<tr class="total-row"><td>總計</td><td class="balance-cell">${fmt(total)}</td>` +
-    `<td colspan="${days}" class="banner">負值無法點餐</td></tr>`;
+    `<td colspan="${days}" class="banner"><span class="banner-text">負值無法點餐</span></td></tr>`;
   let cum = opening, prev = opening;
   let remainRow = `<tr class="stat-row"><td colspan="2">每日剩餘金額</td>`;
   let pctRow = `<tr class="stat-row"><td colspan="2">每日增減百分比</td>`;
