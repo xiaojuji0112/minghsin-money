@@ -858,7 +858,7 @@ async function uploadAvatar(id, file) {
 function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); }
 
 /* ---------- wiring ---------- */
-let currentSection = "meal";
+let currentSection = "board";
 let currentMealTab = "home";
 function showView() {
   document.querySelectorAll(".nav-btn").forEach((b) =>
