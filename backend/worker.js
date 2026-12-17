@@ -125,8 +125,13 @@ export default {
 
     try {
       if (path === "/health") return json({ ok: true });
-      if (path === "/api/state" && req.method === "GET")
-        return json(await state(db, await authContext(req, db)));
+      if (path === "/api/state" && req.method === "GET") {
+        const me = await authContext(req, db);
+        // Whole site is login-only; setup screen is the only exception.
+        if (!me && (await getSetting(db, "admin_password_hash")))
+          return err("需要登入", 401);
+        return json(await state(db, me));
+      }
 
       if (path === "/api/setup" && req.method === "POST") {
         if (await getSetting(db, "admin_password_hash")) return err("管理員密碼已設定", 409);

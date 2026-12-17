@@ -26,8 +26,26 @@ async function api(path, options = {}) {
   return data;
 }
 
+function setLocked(locked) {
+  document.body.classList.toggle("locked", locked);
+  if (locked) $("loginSheet").classList.remove("hidden");
+}
 async function loadState() {
-  state = await api("/api/state");
+  try {
+    state = await api("/api/state");
+  } catch (e) {
+    if (!token() || /登入/.test(e.message)) {
+      localStorage.removeItem("mm_admin_token");
+      localStorage.removeItem("mm_username");
+      localStorage.removeItem("mm_role");
+      state.me = null;
+      renderAdmin();
+      setLocked(true);
+      return;
+    }
+    throw e;
+  }
+  setLocked(!state.me && !state.setup_required ? true : !state.me);
   renderAll();
 }
 
@@ -705,9 +723,11 @@ $("adminBtn").addEventListener("click", () => {
   if (isAdmin()) { currentSection = "meal"; currentMealTab = "admin"; showView(); }
   else $("loginSheet").classList.remove("hidden");
 });
-$("loginClose").addEventListener("click", () => $("loginSheet").classList.add("hidden"));
+$("loginClose").addEventListener("click", () => {
+  if (me()) $("loginSheet").classList.add("hidden");
+});
 $("loginSheet").addEventListener("click", (e) => {
-  if (e.target === $("loginSheet")) $("loginSheet").classList.add("hidden");
+  if (e.target === $("loginSheet") && me()) $("loginSheet").classList.add("hidden");
 });
 $("addAccountBtn").addEventListener("click", async () => {
   const username = $("newUsername").value.trim();
@@ -787,10 +807,10 @@ async function doLogout() {
   localStorage.removeItem("mm_username");
   localStorage.removeItem("mm_role");
   state.me = null;
-  $("loginSheet").classList.add("hidden");
-  await loadState().catch(() => renderAll());
+  await loadState().catch(() => { renderAdmin(); setLocked(true); });
 }
 $("logoutBtn").addEventListener("click", doLogout);
 $("sheetLogoutBtn").addEventListener("click", doLogout);
 
+if (!token()) { renderAdmin(); setLocked(true); }
 loadState().catch((e) => setStatus("homeStatus", "載入失敗：" + e.message, "error"));

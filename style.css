@@ -202,3 +202,6 @@ td.editable:active { background: #ffedd5; }
 .contact-card .phone.empty { color: #c9c4b4; font-weight: 400; font-size: 14px; }
 .contact-card .note { font-size: 13px; color: var(--muted); margin-top: 5px; }
 #contactCancel { margin-top: 10px; width: 100%; }
+
+body.locked main, body.locked .bottom-nav { display: none; }
+body.locked #loginClose { display: none; }
