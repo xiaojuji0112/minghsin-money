@@ -49,7 +49,7 @@ function renderHome() {
       data-person="${p.id}">
       <div class="name">${esc(p.name)}</div>
       <div class="balance">$${fmt(p.balance)}</div>
-      <div class="meta">${p.balance < 0 ? "負值無法點餐" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
+      <div class="meta">${p.balance < 0 ? "需要補錢" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
     </button>`).join("")
     : `<div class="empty">找不到這個人</div>`;
   document.querySelectorAll("[data-person]").forEach((el) =>
@@ -165,7 +165,7 @@ function renderMonth() {
   }
   const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0);
   html += `<tr class="total-row"><td>總計</td><td class="balance-cell">${fmt(total)}</td>` +
-    `<td colspan="${days}" class="banner"><span class="banner-text">負值無法點餐</span></td></tr>`;
+    `<td colspan="${days}" class="banner"></td></tr>`;
   let cum = opening;
   let remainRow = `<tr class="stat-row"><td colspan="2">每日剩餘金額</td>`;
   let pctRow = `<tr class="stat-row"><td colspan="2">每日增減金額</td>`;
