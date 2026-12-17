@@ -70,9 +70,24 @@ main { max-width: 880px; margin: 0 auto; padding: 14px 14px 24px; }
 table { border-collapse: collapse; font-size: 13px; min-width: 100%; }
 th, td { border-bottom: 1px solid var(--border); padding: 7px 8px; text-align: right; white-space: nowrap; }
 th { background: #fef9c3; position: sticky; top: 0; }
-th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); font-weight: 700; }
-th:first-child { background: #fef9c3; z-index: 1; }
+th:first-child, td:first-child {
+  text-align: left; position: sticky; left: 0; z-index: 2;
+  background: var(--card); font-weight: 700;
+  width: 76px; min-width: 76px; max-width: 76px;
+}
+th:first-child { background: #fef9c3; z-index: 3; }
+th:nth-child(2), td.balance-cell {
+  position: sticky; left: 76px; z-index: 2;
+  width: 84px; min-width: 84px; max-width: 84px;
+}
+th:nth-child(2) { background: #fef9c3; z-index: 3; }
 td.balance-cell { font-weight: 800; background: #fff7ed; }
+tr.total-row td { background: #fef08a; font-weight: 800; }
+tr.total-row td:first-child { background: #fef08a; }
+tr.total-row td.balance-cell { background: #fef08a; }
+tr.total-row td.banner { text-align: right; color: var(--red); font-size: 15px; letter-spacing: 2px; }
+tr.stat-row td { background: #fffbeb; }
+tr.stat-row td:first-child { background: #fffbeb; font-weight: 700; text-align: left; }
 td.pos { color: var(--red); font-weight: 700; }
 td.neg { color: var(--green-2); }
 td.zero { color: #c9c4b4; }

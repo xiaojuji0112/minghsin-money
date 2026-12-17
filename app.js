@@ -49,7 +49,7 @@ function renderHome() {
       data-person="${p.id}">
       <div class="name">${esc(p.name)}</div>
       <div class="balance">$${fmt(p.balance)}</div>
-      <div class="meta">${p.balance < 0 ? "需要補錢" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
+      <div class="meta">${p.balance < 0 ? "負值無法點餐" : p.balance < 200 ? "餘額偏低" : "餘額充足"}</div>
     </button>`).join("")
     : `<div class="empty">找不到這個人</div>`;
   document.querySelectorAll("[data-person]").forEach((el) =>
@@ -155,6 +155,28 @@ function renderMonth() {
     }
     html += "</tr>";
   }
+  // Bottom stats, same as the spreadsheet: total, daily remaining, daily change %.
+  const opening = state.transactions
+    .filter((t) => t.date < prefix + "01")
+    .reduce((s, t) => s + t.amount, 0);
+  const dailySum = new Array(days + 1).fill(0);
+  for (const t of state.transactions) {
+    if (t.date.startsWith(prefix)) dailySum[Number(t.date.slice(8))] += t.amount;
+  }
+  const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0);
+  html += `<tr class="total-row"><td>總計</td><td class="balance-cell">${fmt(total)}</td>` +
+    `<td colspan="${days}" class="banner">負值無法點餐</td></tr>`;
+  let cum = opening, prev = opening;
+  let remainRow = `<tr class="stat-row"><td colspan="2">每日剩餘金額</td>`;
+  let pctRow = `<tr class="stat-row"><td colspan="2">每日增減百分比</td>`;
+  for (let d = 1; d <= days; d++) {
+    cum += dailySum[d];
+    const pct = prev === 0 ? 0 : Math.round((cum - prev) / Math.abs(prev) * 100);
+    remainRow += `<td>${fmt(cum)}</td>`;
+    pctRow += `<td class="${pct > 0 ? "pos" : pct < 0 ? "neg" : "zero"}">${pct}%</td>`;
+    prev = cum;
+  }
+  html += remainRow + "</tr>" + pctRow + "</tr>";
   $("monthTable").innerHTML = html;
   if (isAdmin()) {
     document.querySelectorAll("[data-cell-person]").forEach((el) =>
