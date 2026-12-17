@@ -583,13 +583,12 @@ function resetAnnForm() {
   editingAnnId = null;
   $("boardFormTitle").textContent = "發布公告";
   $("annSubmit").textContent = "發布公告";
-  $("annCancel").classList.add("hidden");
   $("annTitle").value = ""; $("annBody").value = "";
   setStatus("annStatus", "");
 }
 
 function renderBoard() {
-  $("boardForm").classList.toggle("hidden", !me());
+  $("annOpenBtn").classList.toggle("hidden", !me());
   const list = state.announcements || [];
   $("boardList").innerHTML = list.length ? list.map((a) => `
     <article class="ann-card">
@@ -613,11 +612,10 @@ function editAnn(id) {
   editingAnnId = id;
   $("boardFormTitle").textContent = "修改公告";
   $("annSubmit").textContent = "儲存修改";
-  $("annCancel").classList.remove("hidden");
   $("annTitle").value = a.title;
   $("annBody").value = a.body || "";
   setStatus("annStatus", "");
-  $("boardForm").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("annSheet").classList.remove("hidden");
 }
 
 async function submitAnn() {
@@ -631,8 +629,8 @@ async function submitAnn() {
     else
       await api("/api/announcements", { method: "POST", body: JSON.stringify(body) });
     resetAnnForm();
+    $("annSheet").classList.add("hidden");
     await loadState();
-    setStatus("annStatus", "已發布", "ok");
   } catch (e) { setStatus("annStatus", e.message, "error"); }
   $("annSubmit").disabled = false;
 }
@@ -1025,7 +1023,8 @@ $("calPrev").addEventListener("click", () => { calCursor.setMonth(calCursor.getM
 $("calNext").addEventListener("click", () => { calCursor.setMonth(calCursor.getMonth() + 1); renderCalendar(); });
 $("calSubmit").addEventListener("click", submitEvent);
 $("calCancel").addEventListener("click", resetCalForm);
-$("annCancel").addEventListener("click", resetAnnForm);
+$("annOpenBtn").addEventListener("click", () => { resetAnnForm(); $("annSheet").classList.remove("hidden"); });
+$("annClose").addEventListener("click", () => { resetAnnForm(); $("annSheet").classList.add("hidden"); });
 $("searchInput").addEventListener("input", renderHome);
 $("sortBtn").addEventListener("click", () => { sortByBalance = !sortByBalance; renderHome(); });
 $("prevMonth").addEventListener("click", () => { monthCursor.setMonth(monthCursor.getMonth() - 1); renderMonth(); });

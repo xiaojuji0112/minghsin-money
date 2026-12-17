@@ -130,18 +130,7 @@
   </section>
 
   <section id="view-board" class="view">
-    <div id="boardForm" class="panel hidden">
-      <h2 id="boardFormTitle">發布公告</h2>
-      <label class="field">標題
-        <input id="annTitle" type="text" maxlength="80" placeholder="公告標題">
-      </label>
-      <label class="field">內容
-        <textarea id="annBody" rows="4" maxlength="2000" placeholder="公告內容"></textarea>
-      </label>
-      <button id="annSubmit" class="primary-btn" type="button">發布公告</button>
-      <button id="annCancel" class="chip-btn hidden" type="button">取消修改</button>
-      <p id="annStatus" class="status"></p>
-    </div>
+    <button id="annOpenBtn" class="primary-btn" type="button" style="margin-bottom:14px">發布公告</button>
     <div id="boardList" class="board-list"></div>
     <p id="boardStatus" class="status"></p>
   </section>
@@ -323,6 +312,23 @@
   </div>
 </div>
 
+<div id="annSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div><h2 id="boardFormTitle">發布公告</h2></div>
+      <button id="annClose" class="chip-btn" type="button" aria-label="關閉">✕</button>
+    </div>
+    <label class="field">標題
+      <input id="annTitle" type="text" maxlength="80" placeholder="公告標題">
+    </label>
+    <label class="field">內容
+      <textarea id="annBody" rows="6" maxlength="2000" placeholder="公告內容"></textarea>
+    </label>
+    <button id="annSubmit" class="primary-btn" type="button">發布公告</button>
+    <p id="annStatus" class="status"></p>
+  </div>
+</div>
+
 <div id="claimSheet" class="sheet-backdrop hidden">
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head">
@@ -357,6 +363,6 @@
   </div>
 </div>
 
-<script src="app.js?v=31"></script>
+<script src="app.js?v=32"></script>
 </body>
 </html>
