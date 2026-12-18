@@ -340,3 +340,8 @@ body.locked #loginClose { display: none; }
 .claim-card .balance { font-size: 34px; margin-top: 8px; }
 .claim-card .meta { font-size: 14px; margin-top: 6px; }
 @media (min-width:1000px){ main:has(#view-claims.active) { max-width: 1200px; } }
+
+.claim-table td:nth-child(5), .claim-table td:nth-child(6) { text-align:center; vertical-align:middle; }
+.claim-table td:nth-child(5) .check, .claim-table td:nth-child(6) .check { display:inline-flex; align-items:center; justify-content:center; margin:0; }
+.claim-table td:nth-child(6) .fund-badge { display:inline-block; vertical-align:middle; }
+.claim-table input[type="checkbox"] { width:18px; height:18px; margin:0; vertical-align:middle; }
