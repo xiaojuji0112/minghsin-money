@@ -334,3 +334,9 @@ body.locked #loginClose { display: none; }
 .claim-table th { padding: 12px 10px; }
 .claim-table td { padding: 14px 10px; }
 @media (max-width:640px){ .claim-table { font-size:13px; } .claim-table td { padding:11px 6px; } }
+
+.claim-card { padding: 22px 20px; border-radius: 18px; }
+.claim-card .name { font-size: 19px; }
+.claim-card .balance { font-size: 34px; margin-top: 8px; }
+.claim-card .meta { font-size: 14px; margin-top: 6px; }
+@media (min-width:1000px){ main:has(#view-claims.active) { max-width: 1200px; } }
