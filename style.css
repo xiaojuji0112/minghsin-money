@@ -251,10 +251,10 @@ body.locked #loginClose { display: none; }
 .cal-day.weekend { color: var(--red); }
 .cal-event { font-size: 11px; line-height: 1.35; background: #dcfce7; color: #14532d; border-radius: 5px; padding: 1px 4px; margin-top: 3px; word-break: break-word; }
 @media (min-width: 1000px) {
-  main:has(#view-calendar.active) { max-width: 1600px; }
+  main:has(#view-calendar.active) { max-width: 1400px; }
   .cal-grid { gap: 8px; }
   .cal-head { font-size: 17px; padding: 10px 0; }
-  .cal-cell { min-height: 150px; padding: 10px; border-radius: 14px; }
+  .cal-cell { min-height: 112px; padding: 9px; border-radius: 14px; }
   .cal-day { font-size: 21px; }
   .cal-holiday { font-size: 15px; }
   .cal-event { line-height: 1.45; padding: 3px 8px; margin-top: 6px; border-radius: 8px; }
