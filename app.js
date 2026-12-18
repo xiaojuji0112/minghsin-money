@@ -1119,6 +1119,28 @@ function renderFund() {
       catch (e) { alert(e.message); }
     }));
 }
+
+function exportFund() {
+  const list = [...(state.fund_claims || [])].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+  const fund = Number(state.petty_fund || 0);
+  const spent = list.filter((c) => c.status < 2).reduce((s, c) => s + c.amount, 0);
+  const unpaid = list.filter((c) => c.status === 1).reduce((s, c) => s + c.amount, 0);
+  const escCsv = (v) => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  const rows = [["零用金申請表"], [],
+    ["目前實際剩餘金額", fund - spent],
+    ["上月請領金額", Number(state.last_month_claim || 0)],
+    ["明細合計（未放款）", spent], [],
+    ["日期", "明細", "金額", "證明", "狀態"]];
+  for (const c of list)
+    rows.push([c.date, c.detail, c.amount, c.proof ? "已給" : "未給", FUND_STATUS[c.status]]);
+  rows.push([], ["未放款合計", unpaid]);
+  const csv = "\uFEFF" + rows.map((r) => r.map(escCsv).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `零用金申請表-${isoDate(new Date())}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
 function openFundForm(c) {
   editingFundId = c ? c.id : null;
   $("fundFormTitle").textContent = c ? "修改請領" : "新增請領";
@@ -1215,6 +1237,7 @@ $("auditBackBtn").addEventListener("click", () => { currentSection = "meal"; cur
 $("auditPrev").addEventListener("click", () => { auditPage--; renderAudit(); });
 $("auditNext").addEventListener("click", () => { auditPage++; renderAudit(); });
 $("fundNavBtn").addEventListener("click", () => { currentSection = "fund"; showView(); renderFund(); });
+$("fundExportBtn").addEventListener("click", exportFund);
 $("fundOpenBtn").addEventListener("click", () => openFundForm(null));
 $("fundClose").addEventListener("click", () => $("fundSheet").classList.add("hidden"));
 $("fundSubmit").addEventListener("click", submitFund);
