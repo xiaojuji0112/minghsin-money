@@ -322,3 +322,9 @@ body.locked #loginClose { display: none; }
 @media (max-width:640px){ .fund-cards{grid-template-columns:1fr} .top-nav-btn{padding:8px 11px;font-size:13px} }
 .mini-btn { border:1px solid var(--border); background:#fff; color:var(--green-2); border-radius:8px; padding:5px 12px; font-size:13px; font-weight:700; cursor:pointer; }
 .mini-btn.del { color:var(--red); }
+.claim-table th:nth-child(1), .claim-table td:nth-child(1) { width:64px; }
+.claim-table th:nth-child(3), .claim-table td:nth-child(3) { width:150px; padding-left:24px; }
+.claim-table th:nth-child(4), .claim-table td:nth-child(4) { width:96px; }
+.claim-table th:nth-child(5), .claim-table td:nth-child(5) { width:56px; }
+.claim-table th:nth-child(6), .claim-table td:nth-child(6) { width:118px; }
+.claim-table th:nth-child(7), .claim-table td:nth-child(7) { width:150px; }

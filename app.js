@@ -502,25 +502,23 @@ function openClaims(personId) {
   $("claimForm").classList.toggle("hidden", !canClaim());
   $("claimClaimed").disabled = !isAdmin();
   if (canClaim() && editingClaimId === null) resetClaimForm();
-  $("claimList").innerHTML = list.length ? list.map((c) => `
-    <div class="detail-row">
-      <div>
-        <div class="d-date">${esc(c.date)}</div>
-        <div class="d-note">${esc(c.detail)}${c.voucher ? `　憑證 ${esc(c.voucher)}` : ""}</div>
-        ${canClaim() ? `<div class="claim-checks">
-          <label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}> 證明已給</label>
-          <label class="check"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""} ${isAdmin() ? "" : "disabled"}> 已請款</label>
-        </div>
-        ${(isAdmin() || c.created_by === (me() && me().username)) ? `<div class="row-actions">
-          <button type="button" data-claim-edit="${c.id}">修改</button>
-          <button type="button" class="del" data-claim-del="${c.id}">刪除</button></div>` : ""}`
-        : `<div>
-          <span class="badge ${c.proof_given ? "on" : "warn"}">${c.proof_given ? "證明已給" : "證明未給"}</span>
-          <span class="badge ${c.claimed ? "on" : "warn"}">${c.claimed ? "已請款" : "未請款"}</span>
-        </div>`}
-      </div>
-      <div class="d-amount">$${fmt(c.amount)}</div>
-    </div>`).join("")
+  $("claimList").innerHTML = list.length ? `<div class="table-wrap"><table class="fund-table claim-table">
+    <tr><th>日期</th><th>明細</th><th>憑證號碼</th><th>金額</th>
+    <th style="text-align:center">證明</th><th style="text-align:center">狀態</th><th></th></tr>` +
+    list.map((c) => `<tr>
+      <td>${esc(c.date.slice(5).replace("-", "/"))}</td>
+      <td>${esc(c.detail)}</td>
+      <td>${esc(c.voucher || "")}</td>
+      <td style="font-weight:700">$${fmt(c.amount)}</td>
+      <td style="text-align:center">${canClaim()
+        ? `<label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}></label>`
+        : (c.proof_given ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>')}</td>
+      <td style="text-align:center"><span class="fund-badge ${c.claimed ? "s2" : "s1"}">${c.claimed ? "已請款" : "未請款"}</span>
+        ${isAdmin() ? `<label class="check" style="margin-left:4px"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""}></label>` : ""}</td>
+      <td style="white-space:nowrap">${(isAdmin() || c.created_by === (me() && me().username))
+        ? `<button type="button" class="mini-btn" data-claim-edit="${c.id}">修改</button>
+           <button type="button" class="mini-btn del" data-claim-del="${c.id}">刪除</button>` : ""}</td>
+    </tr>`).join("") + `</table></div>`
     : `<div class="empty">還沒有請領紀錄</div>`;
   $("claimSheet").classList.remove("hidden");
   document.querySelectorAll("[data-claim-proof]").forEach((el) =>
