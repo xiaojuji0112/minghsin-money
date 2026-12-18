@@ -1079,7 +1079,75 @@ async function deleteTodo(id) {
   catch (e) { alert(e.message); }
 }
 
-function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); renderTodos(); renderAudit(); showView(); }
+
+/* ---------- petty-cash fund application （零用金申請，獨立於零用金管理） ---------- */
+let editingFundId = null;
+const FUND_STATUS = ["待請領", "已請領未放款", "已放款"];
+function renderFund() {
+  $("fundNavBtn").classList.toggle("hidden", !me());
+  $("fundNavBtn").classList.toggle("active", currentSection === "fund");
+  const list = state.fund_claims || [];
+  const fund = Number(state.petty_fund || 0);
+  const spent = list.filter((c) => c.status < 2).reduce((s, c) => s + c.amount, 0);
+  const unpaid = list.filter((c) => c.status === 1).reduce((s, c) => s + c.amount, 0);
+  $("fundRemaining").textContent = "$" + fmt(fund - spent);
+  $("fundRemainingNote").textContent = `公司撥款 $${fmt(fund)} － 未放款支出 $${fmt(spent)}`;
+  $("fundUnpaid").textContent = "$" + fmt(unpaid);
+  $("fundAdminBar").classList.toggle("hidden", !isAdmin());
+  if (isAdmin() && document.activeElement !== $("fundAmount")) $("fundAmount").value = fund || "";
+  const rows = list.map((c) => {
+    const canEdit = isAdmin() || (me() && c.author === me().username);
+    return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td><td>${esc(c.person)}</td>
+      <td>${esc(c.detail)}</td><td style="text-align:right;font-weight:700">$${fmt(c.amount)}</td>
+      <td style="text-align:center">${c.proof ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>'}</td>
+      <td style="text-align:center"><span class="fund-badge s${c.status}">${c.status === 1 ? "未放款" : FUND_STATUS[c.status]}</span></td>
+      <td style="white-space:nowrap">${canEdit ? `<button type="button" data-fund-edit="${c.id}">修改</button>
+      <button type="button" class="del" data-fund-del="${c.id}">刪除</button>` : ""}</td></tr>`;
+  }).join("");
+  $("fundTable").innerHTML = `<tr><th>日期</th><th>請領人</th><th>明細</th>
+    <th style="text-align:right">金額</th><th style="text-align:center">證明</th>
+    <th style="text-align:center">狀態</th><th></th></tr>` +
+    (rows || `<tr><td colspan="7" class="empty">目前沒有請領明細</td></tr>`);
+  $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(unpaid)}</span>`;
+  document.querySelectorAll("[data-fund-edit]").forEach((el) =>
+    el.addEventListener("click", () => openFundForm(list.find((c) => c.id === Number(el.dataset.fundEdit)))));
+  document.querySelectorAll("[data-fund-del]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      if (!confirm("確定刪除這筆請領？")) return;
+      try { await api("/api/fund-claims/" + el.dataset.fundDel, { method: "DELETE" }); await loadState(); }
+      catch (e) { alert(e.message); }
+    }));
+}
+function openFundForm(c) {
+  editingFundId = c ? c.id : null;
+  $("fundFormTitle").textContent = c ? "修改請領" : "新增請領";
+  $("fundSubmit").textContent = c ? "儲存修改" : "新增請領";
+  $("fundDate").value = c ? c.date : isoDate(new Date());
+  $("fundPerson").value = c ? c.person : (me() && !isAdmin() ? me().username : "");
+  $("fundDetail").value = c ? c.detail : "";
+  $("fundClaimAmount").value = c ? c.amount : "";
+  $("fundProof").checked = c ? !!c.proof : false;
+  $("fundClaimStatus").value = c ? String(c.status) : "0";
+  setStatus("fundFormStatus", "");
+  $("fundSheet").classList.remove("hidden");
+}
+async function submitFund() {
+  const body = { date: $("fundDate").value, person: $("fundPerson").value.trim(),
+    detail: $("fundDetail").value.trim(), amount: Number($("fundClaimAmount").value),
+    proof: $("fundProof").checked, status: Number($("fundClaimStatus").value) };
+  if (!body.date || !body.person || !body.detail || !body.amount)
+    { setStatus("fundFormStatus", "請填日期、請領人、明細與金額", "error"); return; }
+  $("fundSubmit").disabled = true;
+  try {
+    if (editingFundId) await api("/api/fund-claims/" + editingFundId, { method: "PUT", body: JSON.stringify(body) });
+    else await api("/api/fund-claims", { method: "POST", body: JSON.stringify(body) });
+    $("fundSheet").classList.add("hidden");
+    await loadState();
+  } catch (e) { setStatus("fundFormStatus", e.message, "error"); }
+  $("fundSubmit").disabled = false;
+}
+
+function renderAll() { renderHome(); renderMonth(); renderAdmin(); renderClaims(); renderBoard(); renderContacts(); renderCalendar(); renderTodos(); renderAudit(); renderFund(); showView(); }
 
 /* ---------- wiring ---------- */
 let currentSection = "board";
@@ -1095,7 +1163,7 @@ function showView() {
     v.classList.toggle("active", v.id === viewId));
 }
 document.querySelectorAll(".nav-btn").forEach((btn) =>
-  btn.addEventListener("click", () => { currentSection = btn.dataset.section; showView(); }));
+  btn.addEventListener("click", () => { currentSection = btn.dataset.section; showView(); renderFund(); }));
 document.querySelectorAll("[data-meal-tab]").forEach((btn) =>
   btn.addEventListener("click", () => { currentMealTab = btn.dataset.mealTab; showView(); }));
 $("adminBtn").addEventListener("click", () => {
@@ -1146,6 +1214,16 @@ $("auditOpenBtn").addEventListener("click", () => { auditPage = 0; renderAudit()
 $("auditBackBtn").addEventListener("click", () => { currentSection = "meal"; currentMealTab = "admin"; showView(); });
 $("auditPrev").addEventListener("click", () => { auditPage--; renderAudit(); });
 $("auditNext").addEventListener("click", () => { auditPage++; renderAudit(); });
+$("fundNavBtn").addEventListener("click", () => { currentSection = "fund"; showView(); renderFund(); });
+$("fundOpenBtn").addEventListener("click", () => openFundForm(null));
+$("fundClose").addEventListener("click", () => $("fundSheet").classList.add("hidden"));
+$("fundSubmit").addEventListener("click", submitFund);
+$("fundSaveBtn").addEventListener("click", async () => {
+  try {
+    await api("/api/fund", { method: "PUT", body: JSON.stringify({ amount: Number($("fundAmount").value) }) });
+    await loadState(); setStatus("fundAdminStatus", "已儲存", "ok");
+  } catch (e) { setStatus("fundAdminStatus", e.message, "error"); }
+});
 $("todoOpenBtn").addEventListener("click", () => openTodoForm(null));
 $("todoClose").addEventListener("click", () => $("todoSheet").classList.add("hidden"));
 $("todoSubmit").addEventListener("click", submitTodo);

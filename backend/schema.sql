@@ -101,3 +101,11 @@ CREATE TABLE IF NOT EXISTS todo_assignees (
   status INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (todo_id, username)
 );
+
+CREATE TABLE IF NOT EXISTS fund_claims (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  date TEXT NOT NULL, person TEXT NOT NULL, detail TEXT NOT NULL,
+  amount INTEGER NOT NULL, proof INTEGER NOT NULL DEFAULT 0,
+  status INTEGER NOT NULL DEFAULT 0, author TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);

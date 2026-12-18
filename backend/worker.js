@@ -127,7 +127,10 @@ async function state(db, me = null) {
     "SELECT id, title, note, due, author FROM todos ORDER BY due, id").all()).results : [];
   const todoAssignees = me ? (await db.prepare(
     "SELECT todo_id, username, status FROM todo_assignees ORDER BY todo_id, username").all()).results : [];
-  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, audit_log: auditLog, setup_required: setupRequired, me };
+  const fundClaims = me ? (await db.prepare(
+    "SELECT id, date, person, detail, amount, proof, status, author FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
+  const pettyFund = me ? Number(await getSetting(db, "petty_fund") || 0) : 0;
+  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -605,6 +608,50 @@ export default {
           await db.prepare("INSERT OR IGNORE INTO todo_assignees(todo_id,username,status) VALUES(?,?,0)")
             .bind(Number(todoMatch[1]), n).run();
         await audit(db, me.username, "修改待辦", body.due, title);
+        return json({ ok: true });
+      }
+
+      // Petty-cash fund application （零用金申請）: separate from claims management.
+      // status: 0 待請領 1 已請領未放款 2 已放款
+      if (path === "/api/fund" && req.method === "PUT") {
+        if (!isAdminUser) return adminOnly();
+        const body = await req.json().catch(() => ({}));
+        const amount = Math.round(Number(body.amount));
+        if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return err("金額不正確");
+        await setSetting(db, "petty_fund", String(amount));
+        await audit(db, me.username, "設定零用金撥款", "", String(amount));
+        return json({ ok: true });
+      }
+      if (path === "/api/fund-claims" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const person = cleanText(body.person, 30), detail = cleanText(body.detail, 200);
+        const amount = Math.round(Number(body.amount));
+        if (!validDate(body.date) || !person || !detail || !amount || amount <= 0) return err("請填日期、請領人、明細與金額");
+        const r = await db.prepare("INSERT INTO fund_claims(date,person,detail,amount,proof,status,author) VALUES(?,?,?,?,?,0,?)")
+          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, me.username).run();
+        await audit(db, me.username, "新增零用金申請", person, `${detail} $${amount}`);
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const fundMatch = path.match(/^\/api\/fund-claims\/(\d+)$/);
+      if (fundMatch && (req.method === "PUT" || req.method === "DELETE")) {
+        const old = await db.prepare("SELECT person, detail, amount, author FROM fund_claims WHERE id=?")
+          .bind(Number(fundMatch[1])).first();
+        if (!old) return err("找不到這筆申請", 404);
+        if (!isAdminUser && old.author !== me.username) return err("只有建立者或管理員可以修改", 403);
+        if (req.method === "DELETE") {
+          await db.prepare("DELETE FROM fund_claims WHERE id=?").bind(Number(fundMatch[1])).run();
+          await audit(db, me.username, "刪除零用金申請", old.person, `${old.detail} $${old.amount}`);
+          return json({ ok: true });
+        }
+        const body = await req.json().catch(() => ({}));
+        const person = cleanText(body.person, 30), detail = cleanText(body.detail, 200);
+        const amount = Math.round(Number(body.amount));
+        const status = [0, 1, 2].includes(Number(body.status)) ? Number(body.status) : 0;
+        if (!validDate(body.date) || !person || !detail || !amount || amount <= 0) return err("請填日期、請領人、明細與金額");
+        if (!isAdminUser && status === 2) return err("只有管理員可以標已放款", 403);
+        await db.prepare("UPDATE fund_claims SET date=?, person=?, detail=?, amount=?, proof=?, status=? WHERE id=?")
+          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, Number(fundMatch[1])).run();
+        await audit(db, me.username, "修改零用金申請", person, `${detail} $${amount} ${["待請領","已請領未放款","已放款"][status]}`);
         return json({ ok: true });
       }
 

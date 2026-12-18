@@ -295,3 +295,22 @@ body.locked #loginClose { display: none; }
 .todo-people input { width:17px; height:17px; accent-color:var(--green); }
 .bottom-nav .nav-btn { font-size:13px; }
 @media (max-width:640px){ .bottom-nav .nav-btn { font-size:12px; padding:8px 1px; } }
+.top-nav-btn { background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:999px; padding:9px 16px; font-size:14px; font-weight:800; cursor:pointer; white-space:nowrap; }
+.top-nav-btn.active { background:var(--orange); }
+.fund-cards { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+.fund-card { border-radius:16px; padding:16px; }
+.fund-card span { font-size:13px; font-weight:700; }
+.fund-card strong { display:block; font-size:32px; font-weight:900; margin:4px 0; }
+.fund-card small { font-size:12px; }
+.fund-card.main { background:linear-gradient(135deg,#14532d,#166534); color:#fff; }
+.fund-card.main strong { color:#fde68a; }
+.fund-card.warn { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; }
+.fund-card.warn strong { color:#ea580c; }
+.fund-table { width:100%; border-collapse:collapse; font-size:14px; }
+.fund-table th { text-align:left; color:var(--muted); padding:8px 6px; border-bottom:2px solid var(--border); white-space:nowrap; }
+.fund-table td { padding:9px 6px; border-bottom:1px solid #eee7d6; }
+.fund-badge { border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800; white-space:nowrap; }
+.fund-badge.s0 { background:#fee2e2; color:#991b1b; }
+.fund-badge.s1 { background:#fef9c3; color:#854d0e; }
+.fund-badge.s2 { background:#dcfce7; color:#14532d; }
+@media (max-width:640px){ .fund-cards{grid-template-columns:1fr} .top-nav-btn{padding:8px 11px;font-size:13px} }

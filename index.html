@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14532d">
 <title>明新repos</title>
-<link rel="stylesheet" href="style.css?v=45">
+<link rel="stylesheet" href="style.css?v=47">
 </head>
 <body>
 <header class="topbar">
@@ -15,7 +15,10 @@
       <h1>明新repos</h1>
     </div>
   </div>
-  <button id="adminBtn" class="admin-btn" type="button">登入</button>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button id="fundNavBtn" class="top-nav-btn hidden" type="button">零用金申請</button>
+    <button id="adminBtn" class="admin-btn" type="button">登入</button>
+  </div>
 </header>
 
 <main>
@@ -222,6 +225,36 @@
       </div>
     </div>
   </section>
+  <section id="view-fund" class="view">
+    <div class="fund-cards">
+      <div class="fund-card main">
+        <span>目前零用金剩餘</span>
+        <strong id="fundRemaining">$0</strong>
+        <small id="fundRemainingNote"></small>
+      </div>
+      <div class="fund-card warn">
+        <span>跟公司請領未放款</span>
+        <strong id="fundUnpaid">$0</strong>
+        <small>已送出請領，等待公司放款</small>
+      </div>
+    </div>
+    <div id="fundAdminBar" class="panel hidden" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+      <label class="field" style="margin:0;flex:1;min-width:180px">公司撥款金額（管理員設定）
+        <input id="fundAmount" type="number" inputmode="numeric" min="0">
+      </label>
+      <button id="fundSaveBtn" class="chip-btn" type="button">儲存撥款金額</button>
+      <p id="fundAdminStatus" class="status" style="width:100%"></p>
+    </div>
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">要請款的明細</h2>
+        <button id="fundOpenBtn" class="chip-btn" type="button" style="background:var(--orange);color:#fff;border:0">＋ 新增請領</button>
+      </div>
+      <div class="table-wrap"><table id="fundTable" class="fund-table"></table></div>
+      <div id="fundTotalRow" style="display:flex;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:2px solid var(--border);font-weight:800"></div>
+      <p id="fundStatus" class="status"></p>
+    </div>
+  </section>
 </main>
 
 <nav class="bottom-nav">
@@ -372,6 +405,29 @@
   </div>
 </div>
 
+<div id="fundSheet" class="sheet-backdrop hidden">
+  <div class="sheet" role="dialog" aria-modal="true">
+    <div class="sheet-head">
+      <div><h2 id="fundFormTitle">新增請領</h2></div>
+      <button id="fundClose" class="chip-btn" type="button" aria-label="關閉">✕</button>
+    </div>
+    <label class="field">日期<input id="fundDate" type="date"></label>
+    <label class="field">請領人<input id="fundPerson" type="text" maxlength="30" placeholder="姓名"></label>
+    <label class="field">明細<input id="fundDetail" type="text" maxlength="200" placeholder="例如 五金材料"></label>
+    <label class="field">金額<input id="fundClaimAmount" type="number" inputmode="numeric" min="1"></label>
+    <label class="check" style="margin-bottom:12px"><input id="fundProof" type="checkbox"> 證明已給</label>
+    <label class="field">狀態
+      <select id="fundClaimStatus">
+        <option value="0">待請領</option>
+        <option value="1">已請領未放款</option>
+        <option value="2">已放款</option>
+      </select>
+    </label>
+    <button id="fundSubmit" class="primary-btn" type="button">新增請領</button>
+    <p id="fundFormStatus" class="status"></p>
+  </div>
+</div>
+
 <div id="claimSheet" class="sheet-backdrop hidden">
   <div class="sheet" role="dialog" aria-modal="true">
     <div class="sheet-head">
@@ -406,6 +462,6 @@
   </div>
 </div>
 
-<script src="app.js?v=46"></script>
+<script src="app.js?v=47"></script>
 </body>
 </html>
