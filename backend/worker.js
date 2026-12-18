@@ -112,7 +112,7 @@ async function state(db, me = null) {
   const txs = (await db.prepare(
     "SELECT id, person_id, date, amount, note FROM transactions ORDER BY date, id").all()).results;
   const claims = (await db.prepare(
-    "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by FROM claims ORDER BY date DESC, id DESC").all()).results;
+    "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by, voucher FROM claims ORDER BY date DESC, id DESC").all()).results;
   const announcements = (await db.prepare(
     "SELECT id, title, body, author, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
   // Contacts contain phone numbers: only logged-in users receive them.
@@ -396,9 +396,9 @@ export default {
         const person = await db.prepare("SELECT id, name FROM people WHERE id=?").bind(personId).first();
         if (!person) return err("找不到這個人", 404);
         const r = await db.prepare(
-          "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed,created_by) VALUES(?,?,?,?,?,?,?)")
+          "INSERT INTO claims(person_id,date,detail,amount,proof_given,claimed,created_by,voucher) VALUES(?,?,?,?,?,?,?,?)")
           .bind(personId, body.date, detail, amount, body.proof_given ? 1 : 0,
-                isAdminUser && body.claimed ? 1 : 0, me.username).run();
+                isAdminUser && body.claimed ? 1 : 0, me.username, cleanText(body.voucher, 50)).run();
         await audit(db, me.username, "新增請領", person.name,
           `${body.date} ${detail} $${amount}` +
           (body.proof_given ? "（證明已給）" : "") +
@@ -420,15 +420,15 @@ export default {
           // the claimed flag is admin-only.
           const own = existing.created_by === me.username;
           const onlyProof = body.date === existing.date && detail === existing.detail &&
-            amount === existing.amount;
+            amount === existing.amount && cleanText(body.voucher, 50) === (existing.voucher || "");
           if (!own && !onlyProof) return adminOnly();
           if (!!body.claimed !== !!existing.claimed) return err("已請款勾選只有管理員可以改", 403);
         }
         await db.prepare(
-          "UPDATE claims SET date=?, detail=?, amount=?, proof_given=?, claimed=?, updated_at=datetime('now') WHERE id=?")
+          "UPDATE claims SET date=?, detail=?, amount=?, proof_given=?, claimed=?, voucher=?, updated_at=datetime('now') WHERE id=?")
           .bind(body.date, detail, amount, body.proof_given ? 1 : 0,
                 isAdminUser ? (body.claimed ? 1 : 0) : existing.claimed,
-                Number(claimMatch[1])).run();
+                cleanText(body.voucher, 50), Number(claimMatch[1])).run();
         {
           const owner = await db.prepare("SELECT name FROM people WHERE id=?")
             .bind(existing.person_id).first();

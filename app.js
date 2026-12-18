@@ -486,7 +486,7 @@ function resetClaimForm() {
   $("claimSubmit").textContent = "新增請領";
   $("claimCancel").classList.add("hidden");
   $("claimDate").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Taipei" });
-  $("claimAmount").value = ""; $("claimDetail").value = "";
+  $("claimAmount").value = ""; $("claimDetail").value = ""; $("claimVoucher").value = "";
   $("claimProof").checked = false; $("claimClaimed").checked = false;
   setStatus("claimFormStatus", "");
 }
@@ -506,7 +506,7 @@ function openClaims(personId) {
     <div class="detail-row">
       <div>
         <div class="d-date">${esc(c.date)}</div>
-        <div class="d-note">${esc(c.detail)}</div>
+        <div class="d-note">${esc(c.detail)}${c.voucher ? `　憑證 ${esc(c.voucher)}` : ""}</div>
         ${canClaim() ? `<div class="claim-checks">
           <label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}> 證明已給</label>
           <label class="check"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""} ${isAdmin() ? "" : "disabled"}> 已請款</label>
@@ -555,6 +555,7 @@ function editClaim(id) {
   $("claimDate").value = c.date;
   $("claimAmount").value = c.amount;
   $("claimDetail").value = c.detail;
+  $("claimVoucher").value = c.voucher || "";
   $("claimProof").checked = !!c.proof_given;
   $("claimClaimed").checked = !!c.claimed;
   setStatus("claimFormStatus", "");
@@ -570,7 +571,7 @@ async function submitClaim() {
   if (!detail) { setStatus("claimFormStatus", "請輸入明細", "error"); return; }
   const body = {
     person_id: claimPersonId, date: $("claimDate").value, detail, amount,
-    proof_given: $("claimProof").checked, claimed: $("claimClaimed").checked,
+    voucher: $("claimVoucher").value.trim(), proof_given: $("claimProof").checked, claimed: $("claimClaimed").checked,
   };
   $("claimSubmit").disabled = true;
   try {
