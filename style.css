@@ -345,3 +345,8 @@ body.locked #loginClose { display: none; }
 .claim-table td:nth-child(5) .check, .claim-table td:nth-child(6) .check { display:inline-flex; align-items:center; justify-content:center; margin:0; }
 .claim-table td:nth-child(6) .fund-badge { display:inline-block; vertical-align:middle; }
 .claim-table input[type="checkbox"] { width:18px; height:18px; margin:0; vertical-align:middle; }
+
+.claim-table td { white-space:normal; letter-spacing:normal; }
+.claim-table td:nth-child(2) { word-break:break-word; line-height:1.5; }
+.claim-table td:nth-child(6) { white-space:nowrap; }
+.claim-table td:nth-child(6) > * { vertical-align:middle; }

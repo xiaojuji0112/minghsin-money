@@ -513,8 +513,7 @@ function openClaims(personId) {
       <td style="text-align:center">${canClaim()
         ? `<label class="check"><input type="checkbox" data-claim-proof="${c.id}" ${c.proof_given ? "checked" : ""}></label>`
         : (c.proof_given ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>')}</td>
-      <td style="text-align:center"><span class="fund-badge ${c.claimed ? "s2" : "s1"}">${c.claimed ? "已請款" : "未請款"}</span>
-        ${isAdmin() ? `<label class="check" style="margin-left:4px"><input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""}></label>` : ""}</td>
+      <td style="text-align:center"><span style="display:inline-flex;align-items:center;gap:6px"><span class="fund-badge ${c.claimed ? "s2" : "s1"}">${c.claimed ? "已請款" : "未請款"}</span>${isAdmin() ? `<input type="checkbox" data-claim-claimed="${c.id}" ${c.claimed ? "checked" : ""}>` : ""}</span></td>
       <td style="white-space:nowrap">${(isAdmin() || c.created_by === (me() && me().username))
         ? `<button type="button" class="mini-btn" data-claim-edit="${c.id}">修改</button>
            <button type="button" class="mini-btn del" data-claim-del="${c.id}">刪除</button>` : ""}</td>
