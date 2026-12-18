@@ -1084,7 +1084,7 @@ async function deleteTodo(id) {
 let editingFundId = null;
 const FUND_STATUS = ["待請領", "已請領未放款", "已放款"];
 function renderFund() {
-  $("fundNavBtn").classList.toggle("hidden", !me());
+  $("fundNavBtn").classList.toggle("hidden", !isAdmin());
   $("fundNavBtn").classList.toggle("active", currentSection === "fund");
   const list = state.fund_claims || [];
   const fund = Number(state.petty_fund || 0);

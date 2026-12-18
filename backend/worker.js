@@ -127,10 +127,10 @@ async function state(db, me = null) {
     "SELECT id, title, note, due, author FROM todos ORDER BY due, id").all()).results : [];
   const todoAssignees = me ? (await db.prepare(
     "SELECT todo_id, username, status FROM todo_assignees ORDER BY todo_id, username").all()).results : [];
-  const fundClaims = me ? (await db.prepare(
+  const fundClaims = me && me.role === "admin" ? (await db.prepare(
     "SELECT id, date, person, detail, amount, proof, status, author FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
-  const pettyFund = me ? Number(await getSetting(db, "petty_fund") || 0) : 0;
-  const lastMonthClaim = me ? Number(await getSetting(db, "last_month_claim") || 0) : 0;
+  const pettyFund = me && me.role === "admin" ? Number(await getSetting(db, "petty_fund") || 0) : 0;
+  const lastMonthClaim = me && me.role === "admin" ? Number(await getSetting(db, "last_month_claim") || 0) : 0;
   return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, last_month_claim: lastMonthClaim, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
@@ -587,7 +587,7 @@ export default {
         const old = await db.prepare("SELECT title, due, author FROM todos WHERE id=?")
           .bind(Number(todoMatch[1])).first();
         if (!old) return err("找不到這筆待辦", 404);
-        if (!isAdminUser && old.author !== me.username) return err("只有建立者或管理員可以修改", 403);
+        if (!isAdminUser) return adminOnly();
         if (req.method === "DELETE") {
           await db.prepare("DELETE FROM todo_assignees WHERE todo_id=?").bind(Number(todoMatch[1])).run();
           await db.prepare("DELETE FROM todos WHERE id=?").bind(Number(todoMatch[1])).run();
@@ -627,6 +627,7 @@ export default {
         return json({ ok: true });
       }
       if (path === "/api/fund-claims" && req.method === "POST") {
+        if (!isAdminUser) return adminOnly();
         const body = await req.json().catch(() => ({}));
         const person = cleanText(body.person, 30), detail = cleanText(body.detail, 200);
         const amount = Math.round(Number(body.amount));
@@ -641,7 +642,7 @@ export default {
         const old = await db.prepare("SELECT person, detail, amount, author FROM fund_claims WHERE id=?")
           .bind(Number(fundMatch[1])).first();
         if (!old) return err("找不到這筆申請", 404);
-        if (!isAdminUser && old.author !== me.username) return err("只有建立者或管理員可以修改", 403);
+        if (!isAdminUser) return adminOnly();
         if (req.method === "DELETE") {
           await db.prepare("DELETE FROM fund_claims WHERE id=?").bind(Number(fundMatch[1])).run();
           await audit(db, me.username, "刪除零用金申請", old.person, `${old.detail} $${old.amount}`);
@@ -652,7 +653,6 @@ export default {
         const amount = Math.round(Number(body.amount));
         const status = [0, 1, 2].includes(Number(body.status)) ? Number(body.status) : 0;
         if (!validDate(body.date) || !person || !detail || !amount || amount <= 0) return err("請填日期、請領人、明細與金額");
-        if (!isAdminUser && status === 2) return err("只有管理員可以標已放款", 403);
         await db.prepare("UPDATE fund_claims SET date=?, person=?, detail=?, amount=?, proof=?, status=? WHERE id=?")
           .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, Number(fundMatch[1])).run();
         await audit(db, me.username, "修改零用金申請", person, `${detail} $${amount} ${["待請領","已請領未放款","已放款"][status]}`);
