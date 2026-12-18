@@ -306,7 +306,13 @@ body.locked #loginClose { display: none; }
 .fund-card.main strong { color:#fde68a; }
 .fund-card.warn { background:#fff7ed; border:1px solid #fed7aa; color:#9a3412; }
 .fund-card.warn strong { color:#ea580c; }
-.fund-table { width:100%; border-collapse:collapse; font-size:14px; }
+.fund-table { width:100%; border-collapse:collapse; font-size:14px; table-layout:fixed; }
+.fund-table th:nth-child(1), .fund-table td:nth-child(1) { width:64px; }
+.fund-table th:nth-child(3), .fund-table td:nth-child(3) { width:190px; padding-left:40px; }
+.fund-table th:nth-child(4), .fund-table td:nth-child(4) { width:110px; text-align:left !important; }
+.fund-table th:nth-child(5), .fund-table td:nth-child(5) { width:56px; }
+.fund-table th:nth-child(6), .fund-table td:nth-child(6) { width:104px; }
+.fund-table th:nth-child(7), .fund-table td:nth-child(7) { width:150px; }
 .fund-table th { text-align:left; color:var(--muted); padding:8px 6px; border-bottom:2px solid var(--border); white-space:nowrap; }
 .fund-table td { padding:9px 6px; border-bottom:1px solid #eee7d6; text-align:left; }
 .fund-badge { border-radius:999px; padding:3px 10px; font-size:12px; font-weight:800; white-space:nowrap; }

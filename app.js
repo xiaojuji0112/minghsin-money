@@ -1099,14 +1099,14 @@ function renderFund() {
   const rows = list.map((c) => {
     const canEdit = isAdmin() || (me() && c.author === me().username);
     return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td>
-      <td>${esc(c.detail)}</td><td>${esc(c.voucher || "")}</td><td style="text-align:right;font-weight:700">$${fmt(c.amount)}</td>
+      <td>${esc(c.detail)}</td><td>${esc(c.voucher || "")}</td><td style="font-weight:700">$${fmt(c.amount)}</td>
       <td style="text-align:center">${c.proof ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>'}</td>
       <td style="text-align:center"><span class="fund-badge s${c.status}">${c.status === 1 ? "未放款" : FUND_STATUS[c.status]}</span></td>
       <td style="white-space:nowrap">${canEdit ? `<button type="button" class="mini-btn" data-fund-edit="${c.id}">修改</button>
       <button type="button" class="mini-btn del" data-fund-del="${c.id}">刪除</button>` : ""}</td></tr>`;
   }).join("");
   $("fundTable").innerHTML = `<tr><th>日期</th><th>明細</th><th>憑證號碼</th>
-    <th style="text-align:right">金額</th><th style="text-align:center">證明</th>
+    <th>金額</th><th style="text-align:center">證明</th>
     <th style="text-align:center">狀態</th><th></th></tr>` +
     (rows || `<tr><td colspan="7" class="empty">目前沒有請領明細</td></tr>`);
   $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(list.reduce((s, c) => s + c.amount, 0))}</span>`;
