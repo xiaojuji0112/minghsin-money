@@ -67,9 +67,12 @@ function avatarHtml(p, size) {
   const ch = esc(p.name.slice(-1));
   return `<span class="avatar-img avatar-initial" style="width:${size}px;height:${size}px;background:${color};font-size:${Math.round(size*0.45)}px">${ch}</span>`;
 }
+// 備註含「獎金」的儲值不計入總計（個人餘額照算）。
+const isBonusTx = (t) => String(t.note || "").includes("獎金");
+const bonusTotal = () => (state.transactions || []).filter(isBonusTx).reduce((s, t) => s + t.amount, 0);
 function renderHome() {
   const people = state.people.filter((p) => p.active);
-  const total = people.reduce((s, p) => s + p.balance, 0);
+  const total = people.reduce((s, p) => s + p.balance, 0) - bonusTotal();
   $("totalBalance").textContent = "$" + fmt(total);
   $("peopleCount").textContent = people.length + " 人";
   $("negativeCount").textContent = people.filter((p) => p.balance < 0).length + " 人";
@@ -204,13 +207,13 @@ function renderMonth() {
   }
   // Bottom stats, same as the spreadsheet: total, daily remaining, daily change amount.
   const opening = state.transactions
-    .filter((t) => t.date < prefix + "01")
+    .filter((t) => !isBonusTx(t) && t.date < prefix + "01")
     .reduce((s, t) => s + t.amount, 0);
   const dailySum = new Array(days + 1).fill(0);
   for (const t of state.transactions) {
-    if (t.date.startsWith(prefix)) dailySum[Number(t.date.slice(8))] += t.amount;
+    if (!isBonusTx(t) && t.date.startsWith(prefix)) dailySum[Number(t.date.slice(8))] += t.amount;
   }
-  const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0);
+  const total = state.people.filter((x) => x.active).reduce((s, p) => s + p.balance, 0) - bonusTotal();
   html += `<tr class="total-row"><td>總計</td><td class="balance-cell">${fmt(total)}</td>` +
     `<td colspan="${days}"></td></tr>`;
   let cum = opening;
@@ -790,10 +793,10 @@ function exportMonthCsv() {
   const dailySum = new Array(days + 1).fill(0);
   let opening = 0;
   for (const t of state.transactions) {
-    if (t.date < prefix + "01") opening += t.amount;
+    if (!isBonusTx(t) && t.date < prefix + "01") opening += t.amount;
     if (!t.date.startsWith(prefix)) continue;
     const d = Number(t.date.slice(8));
-    dailySum[d] += t.amount;
+    if (!isBonusTx(t)) dailySum[d] += t.amount;
     const key = t.person_id + "|" + d;
     byPersonDay.set(key, (byPersonDay.get(key) || 0) + t.amount);
   }
@@ -804,7 +807,7 @@ function exportMonthCsv() {
     rows.push([p.name, p.balance,
       ...Array.from({ length: days }, (_, i) => byPersonDay.get(p.id + "|" + (i + 1)) || 0)]);
   }
-  const total = people.reduce((sum, p) => sum + p.balance, 0);
+  const total = people.reduce((sum, p) => sum + p.balance, 0) - bonusTotal();
   rows.push(["總計", total, ...Array(days).fill("")]);
   let cum = opening;
   const remain = ["每日剩餘金額", ""], change = ["每日增減金額", ""];
