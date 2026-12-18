@@ -350,3 +350,6 @@ body.locked #loginClose { display: none; }
 .claim-table td:nth-child(2) { word-break:break-word; line-height:1.5; }
 .claim-table td:nth-child(6) { white-space:nowrap; }
 .claim-table td:nth-child(6) > * { vertical-align:middle; }
+
+.cal-event { white-space:normal; word-break:break-word; }
+.cal-cell { height:auto; }
