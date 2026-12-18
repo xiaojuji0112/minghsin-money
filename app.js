@@ -354,6 +354,7 @@ async function loadAccounts() {
         <div>
           <div class="d-note"><b>${esc(a.username)}</b>
             <span class="badge ${a.role === "admin" ? "on" : ""}">${a.role === "admin" ? "管理員" : "員工"}</span></div>
+          <div class="d-date">最後上線：${a.last_login_at ? new Date(a.last_login_at).toLocaleString("zh-TW", { timeZone: "Asia/Taipei", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }) : "尚未登入"}</div>
           <div class="row-actions">
             <button type="button" data-acc-role="${a.id}">${a.role === "admin" ? "改為員工" : "改為管理員"}</button>
             <button type="button" data-acc-pw="${a.id}">重設密碼</button>

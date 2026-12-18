@@ -187,6 +187,8 @@ export default {
           await recordAttempt(db, ip);
           return err("帳號或密碼不正確", 401);
         }
+        await db.prepare("UPDATE accounts SET last_login_at=? WHERE id=?")
+          .bind(Date.now(), account.id).run();
         return json({ ok: true, token: await issueSession(db, account),
                       username: account.username, role: account.role });
       }
@@ -232,7 +234,7 @@ export default {
       if (path === "/api/accounts" && req.method === "GET") {
         if (!isAdminUser) return adminOnly();
         const rows = (await db.prepare(
-          "SELECT id, username, role, created_at FROM accounts ORDER BY id").all()).results;
+          "SELECT id, username, role, created_at, last_login_at FROM accounts ORDER BY id").all()).results;
         return json({ accounts: rows });
       }
       if (path === "/api/accounts" && req.method === "POST") {
