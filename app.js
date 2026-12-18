@@ -1109,7 +1109,7 @@ function renderFund() {
     <th style="text-align:right">金額</th><th style="text-align:center">證明</th>
     <th style="text-align:center">狀態</th><th></th></tr>` +
     (rows || `<tr><td colspan="6" class="empty">目前沒有請領明細</td></tr>`);
-  $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(unpaid)}</span>`;
+  $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(list.reduce((s, c) => s + c.amount, 0))}</span>`;
   document.querySelectorAll("[data-fund-edit]").forEach((el) =>
     el.addEventListener("click", () => openFundForm(list.find((c) => c.id === Number(el.dataset.fundEdit)))));
   document.querySelectorAll("[data-fund-del]").forEach((el) =>
@@ -1133,7 +1133,7 @@ function exportFund() {
     ["日期", "明細", "金額", "證明", "狀態"]];
   for (const c of list)
     rows.push([c.date, c.detail, c.amount, c.proof ? "已給" : "未給", FUND_STATUS[c.status]]);
-  rows.push([], ["未放款合計", unpaid]);
+  rows.push([], ["未放款合計", list.reduce((s, c) => s + c.amount, 0)]);
   const csv = "\uFEFF" + rows.map((r) => r.map(escCsv).join(",")).join("\r\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
