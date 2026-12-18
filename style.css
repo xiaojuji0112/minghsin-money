@@ -314,3 +314,5 @@ body.locked #loginClose { display: none; }
 .fund-badge.s1 { background:#fef9c3; color:#854d0e; }
 .fund-badge.s2 { background:#dcfce7; color:#14532d; }
 @media (max-width:640px){ .fund-cards{grid-template-columns:1fr} .top-nav-btn{padding:8px 11px;font-size:13px} }
+.mini-btn { border:1px solid var(--border); background:#fff; color:var(--green-2); border-radius:8px; padding:5px 12px; font-size:13px; font-weight:700; cursor:pointer; }
+.mini-btn.del { color:var(--red); }
