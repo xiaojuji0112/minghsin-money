@@ -1099,16 +1099,16 @@ function renderFund() {
   const rows = list.map((c) => {
     const canEdit = isAdmin() || (me() && c.author === me().username);
     return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td>
-      <td>${esc(c.detail)}</td><td style="text-align:right;font-weight:700">$${fmt(c.amount)}</td>
+      <td>${esc(c.detail)}</td><td>${esc(c.voucher || "")}</td><td style="text-align:right;font-weight:700">$${fmt(c.amount)}</td>
       <td style="text-align:center">${c.proof ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>'}</td>
       <td style="text-align:center"><span class="fund-badge s${c.status}">${c.status === 1 ? "未放款" : FUND_STATUS[c.status]}</span></td>
       <td style="white-space:nowrap">${canEdit ? `<button type="button" class="mini-btn" data-fund-edit="${c.id}">修改</button>
       <button type="button" class="mini-btn del" data-fund-del="${c.id}">刪除</button>` : ""}</td></tr>`;
   }).join("");
-  $("fundTable").innerHTML = `<tr><th>日期</th><th>明細</th>
+  $("fundTable").innerHTML = `<tr><th>日期</th><th>明細</th><th>憑證號碼</th>
     <th style="text-align:right">金額</th><th style="text-align:center">證明</th>
     <th style="text-align:center">狀態</th><th></th></tr>` +
-    (rows || `<tr><td colspan="6" class="empty">目前沒有請領明細</td></tr>`);
+    (rows || `<tr><td colspan="7" class="empty">目前沒有請領明細</td></tr>`);
   $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(list.reduce((s, c) => s + c.amount, 0))}</span>`;
   document.querySelectorAll("[data-fund-edit]").forEach((el) =>
     el.addEventListener("click", () => openFundForm(list.find((c) => c.id === Number(el.dataset.fundEdit)))));
@@ -1130,9 +1130,9 @@ function exportFund() {
     ["目前實際剩餘金額", fund - spent],
     ["上月請領金額", Number(state.last_month_claim || 0)],
     ["明細合計（未放款）", spent], [],
-    ["日期", "明細", "金額", "證明", "狀態"]];
+    ["日期", "明細", "憑證號碼", "金額", "證明", "狀態"]];
   for (const c of list)
-    rows.push([c.date, c.detail, c.amount, c.proof ? "已給" : "未給", FUND_STATUS[c.status]]);
+    rows.push([c.date, c.detail, c.voucher || "", c.amount, c.proof ? "已給" : "未給", FUND_STATUS[c.status]]);
   rows.push([], ["未放款合計", list.reduce((s, c) => s + c.amount, 0)]);
   const csv = "\uFEFF" + rows.map((r) => r.map(escCsv).join(",")).join("\r\n");
   const a = document.createElement("a");
@@ -1148,6 +1148,7 @@ function openFundForm(c) {
   $("fundDate").value = c ? c.date : isoDate(new Date());
   $("fundDetail").value = c ? c.detail : "";
   $("fundClaimAmount").value = c ? c.amount : "";
+  $("fundVoucher").value = c ? (c.voucher || "") : "";
   $("fundProof").checked = c ? !!c.proof : false;
   $("fundClaimStatus").value = c ? String(c.status) : "0";
   setStatus("fundFormStatus", "");
@@ -1156,7 +1157,7 @@ function openFundForm(c) {
 async function submitFund() {
   const body = { date: $("fundDate").value, person: "",
     detail: $("fundDetail").value.trim(), amount: Number($("fundClaimAmount").value),
-    proof: $("fundProof").checked, status: Number($("fundClaimStatus").value) };
+    voucher: $("fundVoucher").value.trim(), proof: $("fundProof").checked, status: Number($("fundClaimStatus").value) };
   if (!body.date || !body.detail || !body.amount)
     { setStatus("fundFormStatus", "請填日期、明細與金額", "error"); return; }
   $("fundSubmit").disabled = true;

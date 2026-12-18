@@ -128,7 +128,7 @@ async function state(db, me = null) {
   const todoAssignees = me ? (await db.prepare(
     "SELECT todo_id, username, status FROM todo_assignees ORDER BY todo_id, username").all()).results : [];
   const fundClaims = me && me.role === "admin" ? (await db.prepare(
-    "SELECT id, date, person, detail, amount, proof, status, author FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
+    "SELECT id, date, person, detail, amount, proof, status, author, voucher FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
   const pettyFund = me && me.role === "admin" ? Number(await getSetting(db, "petty_fund") || 0) : 0;
   const lastMonthClaim = me && me.role === "admin" ? Number(await getSetting(db, "last_month_claim") || 0) : 0;
   return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, last_month_claim: lastMonthClaim, audit_log: auditLog, setup_required: setupRequired, me };
@@ -631,10 +631,12 @@ export default {
         const body = await req.json().catch(() => ({}));
         const person = cleanText(body.person, 30), detail = cleanText(body.detail, 200);
         const amount = Math.round(Number(body.amount));
+        const status = [0, 1, 2].includes(Number(body.status)) ? Number(body.status) : 0;
         if (!validDate(body.date) || !detail || !amount || amount <= 0) return err("請填日期、明細與金額");
-        const r = await db.prepare("INSERT INTO fund_claims(date,person,detail,amount,proof,status,author) VALUES(?,?,?,?,?,0,?)")
-          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, me.username).run();
-        await audit(db, me.username, "新增零用金申請", person, `${detail} $${amount}`);
+        const voucher = cleanText(body.voucher, 50);
+        const r = await db.prepare("INSERT INTO fund_claims(date,person,detail,amount,proof,status,author,voucher) VALUES(?,?,?,?,?,?,?,?)")
+          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, me.username, voucher).run();
+        await audit(db, me.username, "新增零用金申請", person, `${detail} $${amount} ${["待請領","已請領未放款","已放款"][status]}`);
         return json({ ok: true, id: r.meta.last_row_id });
       }
       const fundMatch = path.match(/^\/api\/fund-claims\/(\d+)$/);
@@ -653,8 +655,8 @@ export default {
         const amount = Math.round(Number(body.amount));
         const status = [0, 1, 2].includes(Number(body.status)) ? Number(body.status) : 0;
         if (!validDate(body.date) || !detail || !amount || amount <= 0) return err("請填日期、明細與金額");
-        await db.prepare("UPDATE fund_claims SET date=?, person=?, detail=?, amount=?, proof=?, status=? WHERE id=?")
-          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, Number(fundMatch[1])).run();
+        await db.prepare("UPDATE fund_claims SET date=?, person=?, detail=?, amount=?, proof=?, status=?, voucher=? WHERE id=?")
+          .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, cleanText(body.voucher, 50), Number(fundMatch[1])).run();
         await audit(db, me.username, "修改零用金申請", person, `${detail} $${amount} ${["待請領","已請領未放款","已放款"][status]}`);
         return json({ ok: true });
       }
