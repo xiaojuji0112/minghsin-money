@@ -9,10 +9,17 @@ let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
 
-const token = () => localStorage.getItem("mm_admin_token") || "";
+const cookieGet = (k) => (document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")) || [])[1]
+  ? decodeURIComponent(document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)"))[1]) : "";
+const cookieSet = (k, v) => { document.cookie = `${k}=${encodeURIComponent(v)}; max-age=${30*24*3600}; path=/; SameSite=Lax`; };
+const cookieDel = (k) => { document.cookie = `${k}=; max-age=0; path=/; SameSite=Lax`; };
+const storeSet = (k, v) => { try { storeSet(k, v); } catch {} cookieSet(k, v); };
+const storeGet = (k) => { try { return localStorage.getItem(k) || cookieGet(k); } catch { return cookieGet(k); } };
+const storeDel = (k) => { try { storeDel(k); } catch {} cookieDel(k); };
+const token = () => storeGet("mm_admin_token");
 const me = () => state.me || (token()
-  ? { username: localStorage.getItem("mm_username") || "admin",
-      role: localStorage.getItem("mm_role") || "admin" } : null);
+  ? { username: storeGet("mm_username") || "admin",
+      role: storeGet("mm_role") || "admin" } : null);
 const isAdmin = () => !!me() && me().role === "admin";
 const isEmployee = () => !!me() && me().role === "employee";
 const canClaim = () => isAdmin() || isEmployee();
@@ -22,7 +29,7 @@ async function api(path, options = {}) {
   if (token()) headers.Authorization = "Bearer " + token();
   const res = await fetch(API + path, { ...options, headers, cache: "no-store" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "連線失敗，請稍後再試");
+  if (!res.ok) { const e = new Error(data.error || "連線失敗，請稍後再試"); e.status = res.status; throw e; }
   return data;
 }
 
@@ -34,10 +41,10 @@ async function loadState() {
   try {
     state = await api("/api/state");
   } catch (e) {
-    if (!token() || /登入/.test(e.message)) {
-      localStorage.removeItem("mm_admin_token");
-      localStorage.removeItem("mm_username");
-      localStorage.removeItem("mm_role");
+    if (!token() || e.status === 401) {
+      storeDel("mm_admin_token");
+      storeDel("mm_username");
+      storeDel("mm_role");
       state.me = null;
       renderAdmin();
       setLocked(true);
@@ -410,9 +417,9 @@ async function handleLogin() {
         body: JSON.stringify({ username: $("loginUsername").value.trim(), password }),
       });
     }
-    localStorage.setItem("mm_admin_token", data.token);
-    localStorage.setItem("mm_username", data.username || "admin");
-    localStorage.setItem("mm_role", data.role || "admin");
+    storeSet("mm_admin_token", data.token);
+    storeSet("mm_username", data.username || "admin");
+    storeSet("mm_role", data.role || "admin");
     $("adminPassword").value = ""; $("adminPassword2").value = ""; $("setupCode").value = "";
     setStatus("gateStatus", "");
     $("loginSheet").classList.add("hidden");
@@ -768,7 +775,7 @@ async function changeMyPassword() {
   try {
     const r = await api("/api/change-password", { method: "POST",
       body: JSON.stringify({ old_password: oldPw, new_password: newPw }) });
-    localStorage.setItem("mm_admin_token", r.token);
+    storeSet("mm_admin_token", r.token);
     $("myOldPassword").value = ""; $("myNewPassword").value = "";
     setStatus("myPwStatus", "密碼已更改，下次登入請用新密碼", "ok");
   } catch (e) { setStatus("myPwStatus", e.message, "error"); }
@@ -1180,18 +1187,18 @@ $("changePasswordBtn").addEventListener("click", async () => {
       method: "POST",
       body: JSON.stringify({ old_password: $("oldPassword").value, new_password: $("newPassword").value }),
     });
-    localStorage.setItem("mm_admin_token", data.token);
-    if (data.username) localStorage.setItem("mm_username", data.username);
-    if (data.role) localStorage.setItem("mm_role", data.role);
+    storeSet("mm_admin_token", data.token);
+    if (data.username) storeSet("mm_username", data.username);
+    if (data.role) storeSet("mm_role", data.role);
     $("oldPassword").value = ""; $("newPassword").value = "";
     setStatus("settingStatus", "密碼已更換", "ok");
   } catch (e) { setStatus("settingStatus", e.message, "error"); }
 });
 async function doLogout() {
   try { await api("/api/logout", { method: "POST", body: "{}" }); } catch {}
-  localStorage.removeItem("mm_admin_token");
-  localStorage.removeItem("mm_username");
-  localStorage.removeItem("mm_role");
+  storeDel("mm_admin_token");
+  storeDel("mm_username");
+  storeDel("mm_role");
   state.me = null;
   await loadState().catch(() => { renderAdmin(); setLocked(true); });
 }
