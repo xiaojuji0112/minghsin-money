@@ -1091,10 +1091,11 @@ function renderFund() {
   const spent = list.filter((c) => c.status < 2).reduce((s, c) => s + c.amount, 0);
   const unpaid = list.filter((c) => c.status === 1).reduce((s, c) => s + c.amount, 0);
   $("fundRemaining").textContent = "$" + fmt(fund - spent);
-  $("fundRemainingNote").textContent = `公司撥款 $${fmt(fund)} － 未放款支出 $${fmt(spent)}`;
-  $("fundUnpaid").textContent = "$" + fmt(unpaid);
+  $("fundRemainingNote").textContent = `實際剩餘 $${fmt(fund)} － 明細合計 $${fmt(spent)}`;
+  $("fundUnpaid").textContent = "$" + fmt(Number(state.last_month_claim || 0));
   $("fundAdminBar").classList.toggle("hidden", !isAdmin());
   if (isAdmin() && document.activeElement !== $("fundAmount")) $("fundAmount").value = fund || "";
+  if (isAdmin() && document.activeElement !== $("fundLastMonth")) $("fundLastMonth").value = Number(state.last_month_claim || 0) || "";
   const rows = list.map((c) => {
     const canEdit = isAdmin() || (me() && c.author === me().username);
     return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td><td>${esc(c.person)}</td>
@@ -1220,7 +1221,7 @@ $("fundClose").addEventListener("click", () => $("fundSheet").classList.add("hid
 $("fundSubmit").addEventListener("click", submitFund);
 $("fundSaveBtn").addEventListener("click", async () => {
   try {
-    await api("/api/fund", { method: "PUT", body: JSON.stringify({ amount: Number($("fundAmount").value) }) });
+    await api("/api/fund", { method: "PUT", body: JSON.stringify({ amount: Number($("fundAmount").value), last_month: Number($("fundLastMonth").value) }) });
     await loadState(); setStatus("fundAdminStatus", "已儲存", "ok");
   } catch (e) { setStatus("fundAdminStatus", e.message, "error"); }
 });

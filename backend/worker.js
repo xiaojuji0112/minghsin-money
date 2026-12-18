@@ -130,7 +130,8 @@ async function state(db, me = null) {
   const fundClaims = me ? (await db.prepare(
     "SELECT id, date, person, detail, amount, proof, status, author FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
   const pettyFund = me ? Number(await getSetting(db, "petty_fund") || 0) : 0;
-  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, audit_log: auditLog, setup_required: setupRequired, me };
+  const lastMonthClaim = me ? Number(await getSetting(db, "last_month_claim") || 0) : 0;
+  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, last_month_claim: lastMonthClaim, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -619,7 +620,10 @@ export default {
         const amount = Math.round(Number(body.amount));
         if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) return err("金額不正確");
         await setSetting(db, "petty_fund", String(amount));
-        await audit(db, me.username, "設定零用金撥款", "", String(amount));
+        const lastMonth = Math.round(Number(body.last_month));
+        if (Number.isFinite(lastMonth) && lastMonth >= 0 && lastMonth <= 100000000)
+          await setSetting(db, "last_month_claim", String(lastMonth));
+        await audit(db, me.username, "設定零用金實際剩餘", "", String(amount));
         return json({ ok: true });
       }
       if (path === "/api/fund-claims" && req.method === "POST") {

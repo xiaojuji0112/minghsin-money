@@ -228,21 +228,24 @@
   <section id="view-fund" class="view">
     <div class="fund-cards">
       <div class="fund-card main">
-        <span>目前零用金剩餘</span>
+        <span>目前實際剩餘金額</span>
         <strong id="fundRemaining">$0</strong>
         <small id="fundRemainingNote"></small>
       </div>
       <div class="fund-card warn">
-        <span>跟公司請領未放款</span>
+        <span>上月請領金額</span>
         <strong id="fundUnpaid">$0</strong>
-        <small>已送出請領，等待公司放款</small>
+        <small>管理員自行輸入</small>
       </div>
     </div>
     <div id="fundAdminBar" class="panel hidden" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
-      <label class="field" style="margin:0;flex:1;min-width:180px">公司撥款金額（管理員設定）
+      <label class="field" style="margin:0;flex:1;min-width:160px">實際剩餘金額（未扣明細前）
         <input id="fundAmount" type="number" inputmode="numeric" min="0">
       </label>
-      <button id="fundSaveBtn" class="chip-btn" type="button">儲存撥款金額</button>
+      <label class="field" style="margin:0;flex:1;min-width:160px">上月請領金額
+        <input id="fundLastMonth" type="number" inputmode="numeric" min="0">
+      </label>
+      <button id="fundSaveBtn" class="chip-btn" type="button">儲存</button>
       <p id="fundAdminStatus" class="status" style="width:100%"></p>
     </div>
     <div class="panel">
@@ -462,6 +465,6 @@
   </div>
 </div>
 
-<script src="app.js?v=47"></script>
+<script src="app.js?v=48"></script>
 </body>
 </html>
