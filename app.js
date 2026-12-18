@@ -9,13 +9,13 @@ let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
 
-const cookieGet = (k) => (document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")) || [])[1]
-  ? decodeURIComponent(document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)"))[1]) : "";
-const cookieSet = (k, v) => { document.cookie = `${k}=${encodeURIComponent(v)}; max-age=${30*24*3600}; path=/; SameSite=Lax`; };
-const cookieDel = (k) => { document.cookie = `${k}=; max-age=0; path=/; SameSite=Lax`; };
-const storeSet = (k, v) => { try { storeSet(k, v); } catch {} cookieSet(k, v); };
-const storeGet = (k) => { try { return localStorage.getItem(k) || cookieGet(k); } catch { return cookieGet(k); } };
-const storeDel = (k) => { try { storeDel(k); } catch {} cookieDel(k); };
+// Login lasts only for this tab session: closing the page requires logging in again.
+const storeSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
+const storeGet = (k) => { try { return sessionStorage.getItem(k) || ""; } catch { return ""; } };
+const storeDel = (k) => { try { sessionStorage.removeItem(k); } catch {} };
+try { localStorage.removeItem("mm_admin_token"); localStorage.removeItem("mm_username"); localStorage.removeItem("mm_role"); } catch {}
+for (const k of ["mm_admin_token", "mm_username", "mm_role"])
+  document.cookie = `${k}=; max-age=0; path=/; SameSite=Lax`;
 const token = () => storeGet("mm_admin_token");
 const me = () => state.me || (token()
   ? { username: storeGet("mm_username") || "admin",
