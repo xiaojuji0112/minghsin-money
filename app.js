@@ -9,13 +9,12 @@ let sortByBalance = true;
 let monthCursor = new Date(); monthCursor.setDate(1);
 let detailPersonId = null;
 
-// Login lasts only for this tab session: closing the page requires logging in again.
-const storeSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch {} };
-const storeGet = (k) => { try { return sessionStorage.getItem(k) || ""; } catch { return ""; } };
-const storeDel = (k) => { try { sessionStorage.removeItem(k); } catch {} };
-try { localStorage.removeItem("mm_admin_token"); localStorage.removeItem("mm_username"); localStorage.removeItem("mm_role"); } catch {}
-for (const k of ["mm_admin_token", "mm_username", "mm_role"])
-  document.cookie = `${k}=; max-age=0; path=/; SameSite=Lax`;
+// Default: login lasts only for this tab session (closing the page = log in again).
+// With 「記住我」 checked at login, it persists in localStorage (30-day session).
+let rememberLogin = false;
+const storeSet = (k, v) => { try { (rememberLogin ? localStorage : sessionStorage).setItem(k, v); } catch {} };
+const storeGet = (k) => { try { return sessionStorage.getItem(k) || localStorage.getItem(k) || ""; } catch { return ""; } };
+const storeDel = (k) => { try { sessionStorage.removeItem(k); localStorage.removeItem(k); } catch {} };
 const token = () => storeGet("mm_admin_token");
 const me = () => state.me || (token()
   ? { username: storeGet("mm_username") || "admin",
@@ -417,6 +416,7 @@ async function handleLogin() {
         body: JSON.stringify({ username: $("loginUsername").value.trim(), password }),
       });
     }
+    rememberLogin = $("rememberMe").checked;
     storeSet("mm_admin_token", data.token);
     storeSet("mm_username", data.username || "admin");
     storeSet("mm_role", data.role || "admin");
