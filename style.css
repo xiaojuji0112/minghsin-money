@@ -254,7 +254,7 @@ body.locked #loginClose { display: none; }
   main:has(#view-calendar.active) { max-width: 1400px; }
   .cal-grid { gap: 8px; }
   .cal-head { font-size: 17px; padding: 10px 0; }
-  .cal-cell { min-height: 112px; padding: 9px; border-radius: 14px; }
+  .cal-cell { min-height: 64px; height: calc((100vh - 360px) / 6); padding: 8px; border-radius: 12px; }
   .cal-day { font-size: 21px; }
   .cal-holiday { font-size: 15px; }
   .cal-event { line-height: 1.45; padding: 3px 8px; margin-top: 6px; border-radius: 8px; }
