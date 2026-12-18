@@ -328,3 +328,9 @@ body.locked #loginClose { display: none; }
 .claim-table th:nth-child(5), .claim-table td:nth-child(5) { width:56px; }
 .claim-table th:nth-child(6), .claim-table td:nth-child(6) { width:118px; }
 .claim-table th:nth-child(7), .claim-table td:nth-child(7) { width:150px; }
+
+#claimSheet .sheet { max-width: 960px; }
+.claim-table { font-size: 15px; }
+.claim-table th { padding: 12px 10px; }
+.claim-table td { padding: 14px 10px; }
+@media (max-width:640px){ .claim-table { font-size:13px; } .claim-table td { padding:11px 6px; } }
