@@ -353,3 +353,9 @@ body.locked #loginClose { display: none; }
 
 .cal-event { white-space:normal; word-break:break-word; }
 .cal-cell { height:auto; }
+.ann-comments { margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+.ann-comments-title { font-size:13px; font-weight:800; color:var(--muted); margin-bottom:6px; }
+.ann-comment { font-size:14px; line-height:1.6; padding:3px 0; word-break:break-word; }
+.ann-comment-del { border:0; background:none; color:var(--red); font-size:12px; cursor:pointer; padding:0 2px; }
+.ann-comment-form { display:flex; gap:8px; margin-top:8px; }
+.ann-comment-form input { flex:1; min-width:0; padding:9px 12px; border:1px solid var(--border); border-radius:10px; font:inherit; font-size:14px; }

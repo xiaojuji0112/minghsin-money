@@ -115,6 +115,8 @@ async function state(db, me = null) {
     "SELECT id, person_id, date, detail, amount, proof_given, claimed, created_by, voucher FROM claims ORDER BY date DESC, id DESC").all()).results;
   const announcements = (await db.prepare(
     "SELECT id, title, body, author, created_at, updated_at FROM announcements ORDER BY id DESC").all()).results;
+  const annComments = me ? (await db.prepare(
+    "SELECT id, ann_id, author, body, created_at FROM ann_comments ORDER BY id").all()).results : [];
   // Contacts contain phone numbers: only logged-in users receive them.
   const contacts = me ? (await db.prepare(
     "SELECT id, name, phone, title, note, category, person, landline FROM contacts ORDER BY category, sort, id").all()).results : [];
@@ -131,7 +133,7 @@ async function state(db, me = null) {
     "SELECT id, date, person, detail, amount, proof, status, author, voucher FROM fund_claims ORDER BY date DESC, id DESC").all()).results : [];
   const pettyFund = me && me.role === "admin" ? Number(await getSetting(db, "petty_fund") || 0) : 0;
   const lastMonthClaim = me && me.role === "admin" ? Number(await getSetting(db, "last_month_claim") || 0) : 0;
-  return { people, transactions: txs, claims, announcements, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, last_month_claim: lastMonthClaim, audit_log: auditLog, setup_required: setupRequired, me };
+  return { people, transactions: txs, claims, announcements, ann_comments: annComments, contacts, events, todos, todo_assignees: todoAssignees, fund_claims: fundClaims, petty_fund: pettyFund, last_month_claim: lastMonthClaim, audit_log: auditLog, setup_required: setupRequired, me };
 }
 
 export default {
@@ -479,6 +481,7 @@ export default {
         if (!isAdminUser && ann.author !== me.username)
           return err("只能修改或刪除自己發的公告", 403);
         if (req.method === "DELETE") {
+          await db.prepare("DELETE FROM ann_comments WHERE ann_id=?").bind(Number(annMatch[1])).run();
           await db.prepare("DELETE FROM announcements WHERE id=?").bind(Number(annMatch[1])).run();
           return json({ ok: true });
         }
@@ -660,6 +663,28 @@ export default {
         await db.prepare("UPDATE fund_claims SET date=?, person=?, detail=?, amount=?, proof=?, status=?, voucher=? WHERE id=?")
           .bind(body.date, person, detail, amount, body.proof ? 1 : 0, status, cleanText(body.voucher, 50), Number(fundMatch[1])).run();
         await audit(db, me.username, "修改零用金申請", person, `${detail} $${amount} ${["待請領","已請領未放款","已放款"][status]}`);
+        return json({ ok: true });
+      }
+
+      const annCommentMatch = path.match(/^\/api\/announcements\/(\d+)\/comments$/);
+      if (annCommentMatch && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        const text = cleanText(body.body, 500);
+        if (!text) return err("請輸入留言");
+        const ann = await db.prepare("SELECT id FROM announcements WHERE id=?")
+          .bind(Number(annCommentMatch[1])).first();
+        if (!ann) return err("找不到這則公告", 404);
+        const r = await db.prepare("INSERT INTO ann_comments(ann_id,author,body) VALUES(?,?,?)")
+          .bind(Number(annCommentMatch[1]), me.username, text).run();
+        return json({ ok: true, id: r.meta.last_row_id });
+      }
+      const commentMatch = path.match(/^\/api\/ann-comments\/(\d+)$/);
+      if (commentMatch && req.method === "DELETE") {
+        const c = await db.prepare("SELECT author FROM ann_comments WHERE id=?")
+          .bind(Number(commentMatch[1])).first();
+        if (!c) return err("找不到這則留言", 404);
+        if (!isAdminUser && c.author !== me.username) return err("只有留言者或管理員可以刪除", 403);
+        await db.prepare("DELETE FROM ann_comments WHERE id=?").bind(Number(commentMatch[1])).run();
         return json({ ok: true });
       }
 

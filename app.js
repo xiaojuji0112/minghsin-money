@@ -611,6 +611,17 @@ function renderBoard() {
       <h3>${esc(a.title)}</h3>
       <div class="ann-date">${a.author ? esc(a.author) + "・" : ""}${esc(String(a.created_at || "").slice(0, 10))}</div>
       ${a.body ? `<div class="ann-body">${esc(a.body)}</div>` : ""}
+      <div class="ann-comments">
+        <div class="ann-comments-title">留言</div>
+        ${(state.ann_comments || []).filter((c) => c.ann_id === a.id).map((c) =>
+          `<div class="ann-comment"><b>${esc(c.author)}</b>：${esc(c.body)}
+            ${(isAdmin() || (me() && c.author === me().username))
+              ? `<button type="button" class="ann-comment-del" data-comment-del="${c.id}">刪除</button>` : ""}</div>`).join("")}
+        ${me() ? `<div class="ann-comment-form">
+          <input type="text" maxlength="500" placeholder="留言..." data-comment-input="${a.id}">
+          <button type="button" class="mini-btn" data-comment-send="${a.id}">送出</button>
+        </div>` : ""}
+      </div>
       ${(isAdmin() || (me() && a.author === me().username)) ? `<div class="row-actions">
         <button type="button" data-ann-edit="${a.id}">修改</button>
         <button type="button" class="del" data-ann-del="${a.id}">刪除</button></div>` : ""}
@@ -620,8 +631,27 @@ function renderBoard() {
     el.addEventListener("click", () => editAnn(Number(el.dataset.annEdit))));
   document.querySelectorAll("[data-ann-del]").forEach((el) =>
     el.addEventListener("click", () => deleteAnn(Number(el.dataset.annDel))));
+  document.querySelectorAll("[data-comment-send]").forEach((el) =>
+    el.addEventListener("click", () => sendComment(Number(el.dataset.commentSend))));
+  document.querySelectorAll("[data-comment-input]").forEach((el) =>
+    el.addEventListener("keydown", (e) => { if (e.key === "Enter") sendComment(Number(el.dataset.commentInput)); }));
+  document.querySelectorAll("[data-comment-del]").forEach((el) =>
+    el.addEventListener("click", async () => {
+      if (!confirm("確定刪除這則留言？")) return;
+      try { await api("/api/ann-comments/" + el.dataset.commentDel, { method: "DELETE" }); await loadState(); }
+      catch (e) { alert(e.message); }
+    }));
 }
 
+async function sendComment(annId) {
+  const input = document.querySelector(`[data-comment-input="${annId}"]`);
+  const text = input.value.trim();
+  if (!text) return;
+  try {
+    await api(`/api/announcements/${annId}/comments`, { method: "POST", body: JSON.stringify({ body: text }) });
+    await loadState();
+  } catch (e) { alert(e.message); }
+}
 function editAnn(id) {
   const a = (state.announcements || []).find((x) => x.id === id);
   if (!a) return;
