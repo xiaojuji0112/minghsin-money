@@ -1098,17 +1098,17 @@ function renderFund() {
   if (isAdmin() && document.activeElement !== $("fundLastMonth")) $("fundLastMonth").value = Number(state.last_month_claim || 0) || "";
   const rows = list.map((c) => {
     const canEdit = isAdmin() || (me() && c.author === me().username);
-    return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td><td>${esc(c.person)}</td>
+    return `<tr><td>${esc(c.date.slice(5).replace("-", "/"))}</td>
       <td>${esc(c.detail)}</td><td style="text-align:right;font-weight:700">$${fmt(c.amount)}</td>
       <td style="text-align:center">${c.proof ? "✓" : '<span style="color:var(--red);font-weight:800">未給</span>'}</td>
       <td style="text-align:center"><span class="fund-badge s${c.status}">${c.status === 1 ? "未放款" : FUND_STATUS[c.status]}</span></td>
       <td style="white-space:nowrap">${canEdit ? `<button type="button" data-fund-edit="${c.id}">修改</button>
       <button type="button" class="del" data-fund-del="${c.id}">刪除</button>` : ""}</td></tr>`;
   }).join("");
-  $("fundTable").innerHTML = `<tr><th>日期</th><th>請領人</th><th>明細</th>
+  $("fundTable").innerHTML = `<tr><th>日期</th><th>明細</th>
     <th style="text-align:right">金額</th><th style="text-align:center">證明</th>
     <th style="text-align:center">狀態</th><th></th></tr>` +
-    (rows || `<tr><td colspan="7" class="empty">目前沒有請領明細</td></tr>`);
+    (rows || `<tr><td colspan="6" class="empty">目前沒有請領明細</td></tr>`);
   $("fundTotalRow").innerHTML = `<span>未放款合計</span><span style="color:#ea580c">$${fmt(unpaid)}</span>`;
   document.querySelectorAll("[data-fund-edit]").forEach((el) =>
     el.addEventListener("click", () => openFundForm(list.find((c) => c.id === Number(el.dataset.fundEdit)))));
@@ -1124,7 +1124,6 @@ function openFundForm(c) {
   $("fundFormTitle").textContent = c ? "修改請領" : "新增請領";
   $("fundSubmit").textContent = c ? "儲存修改" : "新增請領";
   $("fundDate").value = c ? c.date : isoDate(new Date());
-  $("fundPerson").value = c ? c.person : (me() && !isAdmin() ? me().username : "");
   $("fundDetail").value = c ? c.detail : "";
   $("fundClaimAmount").value = c ? c.amount : "";
   $("fundProof").checked = c ? !!c.proof : false;
@@ -1133,11 +1132,11 @@ function openFundForm(c) {
   $("fundSheet").classList.remove("hidden");
 }
 async function submitFund() {
-  const body = { date: $("fundDate").value, person: $("fundPerson").value.trim(),
+  const body = { date: $("fundDate").value, person: "",
     detail: $("fundDetail").value.trim(), amount: Number($("fundClaimAmount").value),
     proof: $("fundProof").checked, status: Number($("fundClaimStatus").value) };
-  if (!body.date || !body.person || !body.detail || !body.amount)
-    { setStatus("fundFormStatus", "請填日期、請領人、明細與金額", "error"); return; }
+  if (!body.date || !body.detail || !body.amount)
+    { setStatus("fundFormStatus", "請填日期、明細與金額", "error"); return; }
   $("fundSubmit").disabled = true;
   try {
     if (editingFundId) await api("/api/fund-claims/" + editingFundId, { method: "PUT", body: JSON.stringify(body) });
